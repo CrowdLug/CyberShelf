@@ -8,7 +8,7 @@ CyberShelf 是一个数据库课程设计项目，用来浏览、搜索和整理
 
 ### 1. 获取代码并安装依赖
 
-仓库是私有的。用已接受邀请的 GitHub 账号访问后，执行下面的命令。也可以在 GitHub Desktop 里克隆，再用 PowerShell 打开项目根目录。
+在 PowerShell 执行下面的命令即可克隆公开仓库。也可以在 GitHub Desktop 里克隆，再用 PowerShell 打开项目根目录。
 
 ```powershell
 git clone https://github.com/CrowdLug/CyberShelf.git
@@ -77,7 +77,7 @@ Gemini 联网回答可用自己的 `CYBERSHELF_GEMINI_API_KEY` 启用。问答�
 
 | 现象 | 检查方法 |
 |---|---|
-| 无法克隆 | 先接受协作者邀请，并确认 Git 使用对应的 GitHub 账号。 |
+| 无法克隆 | 确认 GitHub 仓库链接能打开，再检查 Git 的网络或代理设置。 |
 | 网页打不开 | 在项目根目录运行启动命令，检查 `data/web.err.log`。默认 Web 端口是 5001，可在 `.env` 中修改 `CYBERSHELF_PORT`。 |
 | Docker 启动报端口占用 | 默认 Redis 和 Chroma 分别用 6379 和 8000。确认端口是否被其他程序占用，或复用已有本地服务并通过 `.env` 配置地址，再运行 `.\start.cmd`。 |
 | 语义搜索只有关键词结果 | 确认模型文件、Chroma 和 Worker 都就绪，检查 `data/worker.err.log`。修好后可在「管理」里重试失败任务。 |
