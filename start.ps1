@@ -41,7 +41,8 @@ $env:TRANSFORMERS_OFFLINE = '1'
 $env:ANONYMIZED_TELEMETRY = 'False'
 if (!$env:OMP_NUM_THREADS) { $env:OMP_NUM_THREADS = '4' }
 if (!$env:MKL_NUM_THREADS) { $env:MKL_NUM_THREADS = '4' }
-# 会话密钥必须显式配置：首次启动生成一次并写入 .env（该文件不入库），不再回落到 data/ 下的密钥文件。
+# The session key must be configured explicitly. Generate it once into .env (git-ignored)
+# instead of falling back to a key file under data/.
 if (!$env:CYBERSHELF_SECRET_KEY) {
     $envPath = Join-Path $PSScriptRoot '.env'
     $recorded = if (Test-Path -LiteralPath $envPath) {
@@ -53,7 +54,7 @@ if (!$env:CYBERSHELF_SECRET_KEY) {
         $generated = -join (1..64 | ForEach-Object { '{0:x}' -f (Get-Random -Maximum 16) })
         Add-Content -LiteralPath $envPath -Value "CYBERSHELF_SECRET_KEY=$generated" -Encoding ascii
         $env:CYBERSHELF_SECRET_KEY = $generated
-        Write-Output '已生成会话密钥并写入 .env。'
+        Write-Output 'Generated a session key and wrote it to .env.'
     }
 }
 $configuration = & $python -m backend.config

@@ -59,6 +59,8 @@ button, select, textarea, input { font: inherit; }
 .top-search span { font-size: 19px; line-height: 1; color: var(--purple-dark); }
 .mobile-menu { display: none; }
 .main { max-width: 1400px; margin-inline: auto; padding: 32px clamp(17px, 4vw, 50px) 55px; min-width: 0; }
+/* 换页后由脚本把焦点移到 #content 供读屏播报，容器本身不可交互，不画焦点环。 */
+#content:focus, #content:focus-visible { outline: none; }
 .page-heading { display: flex; justify-content: space-between; align-items: flex-end; flex-wrap: wrap; gap: 14px; margin: 0 0 24px; }
 .page-heading p { color: var(--muted); margin: 7px 0 0; max-width: 68ch; }
 .loading { padding: 28px; color: var(--muted); }
