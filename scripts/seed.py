@@ -61,14 +61,13 @@ def seed(config, username, password=None, legacy=None, write_credentials=False):
             group = db.execute("SELECT id FROM collections WHERE owner_id=? AND name=?", (owner,topic)).fetchone()[0]
             db.executemany("INSERT OR IGNORE INTO collection_items(owner_id,collection_id,item_id) VALUES(?,?,?)",
                           ((owner,group,item_id) for item_id in ids))
-            for offset, origin in enumerate(ids):
-                for step, relation in ((1, "RELATED_TO"), (2, "INSPIRED_BY")):
-                    target = ids[(offset+step) % len(ids)]
-                    if origin != target:
-                        db.execute("INSERT OR IGNORE INTO links(owner_id,from_item_id,to_item_id,relation_type,reason) VALUES(?,?,?,?,?)",
-                                   (owner, origin, target, relation, f"演示关联，主题为{topic}"))
+        from scripts.build_links import apply as apply_links
         from scripts.catalog_covers import apply_covers
         apply_covers(db, owner)
+        # 作品关联来自 datasets/relations.tsv（人工维护），不再按分组顺序机械连边。
+        links = apply_links(db, owner)
+        if links["uncovered"]:
+            print("没有关联的作品：" + "、".join(links["uncovered"]))
     if generated and write_credentials:
         target = Path(database).with_name("demo-account.txt")
         target.write_text(f"用户名 {username}\n密码 {generated}\n", encoding="utf-8")

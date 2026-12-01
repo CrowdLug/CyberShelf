@@ -21,6 +21,8 @@ from backend.search import search, tokens_for
 
 api = Blueprint("api", __name__, url_prefix="/api")
 MODES = {"exact", "keyword", "semantic", "hybrid"}
+ITEM_COLUMNS = ("id,title,item_type,version,cover_url,creator,release_year,tags,updated_at,"
+                "is_public,owner_id,view_count")
 
 
 def owner():
@@ -172,6 +174,36 @@ def logout():
     return jsonify(identity(None))
 
 
+def item_window(viewer, item_type, column, after, limit, offset):
+    # (owner_id=? OR is_public=1) 在 updated_at 上有索引：拆成两段索引扫描交给归并器按 (时间,编号) 取本页。
+    # created_at 没有索引，继续单段扫描，否则两段随机回表反而更慢。
+    cursor = f" AND ({column},id)<(?,?)" if after else ""
+    head = (viewer, item_type, item_type, *(after or ()))
+    if column != "updated_at":
+        sql = f"""SELECT {ITEM_COLUMNS} FROM items
+            WHERE (owner_id=? OR is_public=1) AND deleted_at IS NULL AND (? IS NULL OR item_type=?){cursor}
+            ORDER BY {column} DESC,id DESC LIMIT ? OFFSET ?"""
+        return sql, (*head, limit, offset)
+    sql = f"""SELECT {ITEM_COLUMNS} FROM (
+        SELECT {ITEM_COLUMNS},created_at FROM items
+            WHERE owner_id=? AND deleted_at IS NULL AND (? IS NULL OR item_type=?){cursor}
+        UNION ALL
+        SELECT {ITEM_COLUMNS},created_at FROM items
+            WHERE is_public=1 AND deleted_at IS NULL AND owner_id<>? AND (? IS NULL OR item_type=?){cursor}
+        ) ORDER BY {column} DESC,id DESC LIMIT ? OFFSET ?"""
+    return sql, (*head, *head, limit, offset)
+
+
+def keyset(value):
+    # 可选游标 after=<排序时间>,<编号>：按 id 续页，提供时忽略 page。
+    if not value:
+        return None
+    parts = value.split(",")
+    if len(parts) != 2:
+        abort(400, "游标格式应为 after=<时间戳>,<编号>")
+    return tuple(number(part, "游标") for part in parts)
+
+
 @api.get("/items")
 def list_items():
     db = get_db()
@@ -184,17 +216,13 @@ def list_items():
     if order not in {"created", "updated"}:
         abort(400, "请选择有效的排序方式")
     column = "created_at" if order == "created" else "updated_at"
+    after = keyset(request.args.get("after"))
     scope = "(owner_id=? OR is_public=1) AND deleted_at IS NULL"
     counts = dict(db.execute(f"SELECT item_type,count(*) FROM items WHERE {scope} GROUP BY item_type", (owner(),)))
     total = counts.get(item_type, 0) if item_type else sum(counts.values())
     pages = max(1, (total + limit - 1) // limit)
-    page = min(page, pages)
-    rows = db.execute(
-        f"""SELECT id,title,item_type,version,cover_url,creator,release_year,tags,updated_at,
-                   is_public,owner_id,view_count FROM items WHERE {scope} AND (? IS NULL OR item_type=?)
-            ORDER BY {column} DESC,id DESC LIMIT ? OFFSET ?""",
-        (owner(), item_type, item_type, limit, (page - 1) * limit),
-    )
+    page = 1 if after else min(page, pages)
+    rows = db.execute(*item_window(owner(), item_type, column, after, limit, (page - 1) * limit))
     return jsonify(items=list(map(dict, rows)), total=total, page=page, pages=pages, categories=counts)
 
 
@@ -459,7 +487,7 @@ def hot_items():
 
 
 def item_rank(db, item_id):
-    return next((row for row in hot.leaderboard(db) if row["id"] == item_id), {})
+    return hot.stat(db, current_app.config, item_id)
 
 
 def engagement(db, item_id):

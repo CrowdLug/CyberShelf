@@ -114,7 +114,7 @@ def test_initialize_reaches_v4_and_is_idempotent(tmp_path):
         assert len(objects(db, "trigger")) == 5
         assert set(objects(db, "view")) == VIEWS
         explicit = [name for name in objects(db, "index") if name.startswith("idx_")]
-        assert len(explicit) == 13
+        assert len(explicit) == 14
     try:
         compared = schema_diff(path)
     except SystemExit as drift:  # schema_diff 用 SystemExit 报告结构漂移

@@ -46,6 +46,31 @@ def leaderboard(db):
     return [dict(row, rank=index) for index, row in enumerate(db.execute(RANKING), start=1)]
 
 
+def stat(db, config, item_id):
+    # 详情页只要一条统计：命中 :stats 哈希就直接返回。
+    try:
+        value = client(config).hget(key_for(config) + ":stats", str(item_id))
+        if value is not None:
+            return json.loads(value)
+    except redis.RedisError:
+        pass
+    # RANKING 的 WHERE 要求三路得分至少一路为正，没有近期浏览、收藏或评论的作品必然不在榜上，
+    # 这里用三次索引查找代替全量聚合（未上榜是详情页最常见的情况）。
+    if not _has_activity(db, item_id):
+        return {}
+    return next((row for row in leaderboard(db) if row["id"] == item_id), {})
+
+
+def _has_activity(db, item_id):
+    return db.execute(
+        """SELECT 1 WHERE EXISTS (SELECT 1 FROM activity_logs
+                                     WHERE item_id=? AND action='view' AND created_at>=unixepoch()-604800)
+                          OR EXISTS (SELECT 1 FROM favorites WHERE item_id=?)
+                          OR EXISTS (SELECT 1 FROM comments WHERE item_id=?)""",
+        (item_id, item_id, item_id),
+    ).fetchone() is not None
+
+
 def rebuild(db, config, _owner=None):
     from backend.database import transaction
 

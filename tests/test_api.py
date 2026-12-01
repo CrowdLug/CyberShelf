@@ -1,8 +1,11 @@
+import json
+import re
 import sqlite3
 from pathlib import Path
 
 import pytest
 
+from backend import hot
 from backend.app import create_app
 from backend.database import contextmanager_connection, transaction
 from backend.models import TABLES
@@ -372,3 +375,160 @@ def test_invalid_submission_and_global_admin_overview(system, monkeypatch):
     assert status["overview"]["private"] == 1 and status["overview"]["pending_reviews"] == 1
     assert status["pending"] == 1 and status["jobs"][0]["item_id"] == row["id"]
     assert admin.get("/api/admin/catalog?q=别人").json["items"][0]["maintainer"]=="editor2"
+
+
+def test_item_list_plan_uses_recent_indexes(system, monkeypatch):
+    from backend.database import connect as database_connect
+
+    app, path = system
+    editor, _ = account(app, "editor")
+    account(app, "outside", admin=False)
+    with contextmanager_connection(path) as db:
+        owner_id = db.execute("SELECT id FROM users WHERE username='editor'").fetchone()[0]
+        stranger = db.execute("SELECT id FROM users WHERE username='outside'").fetchone()[0]
+        db.executemany("""INSERT INTO items(owner_id,title,description,item_type,is_public,created_at,updated_at)
+                          VALUES(?,?,?,?,?,?,?)""",
+                       [(owner_id if n % 10 == 0 else stranger, f"计划作品{n}", "科幻宇宙航行",
+                         "movie" if n % 2 else "book", 0 if n % 7 == 0 else 1,
+                         1700000000 + n, 1700000000 + n) for n in range(400)])
+        db.execute("ANALYZE")
+    statements = []
+
+    def traced(db_path):
+        connection = database_connect(db_path)
+        connection.set_trace_callback(statements.append)
+        return connection
+
+    monkeypatch.setattr("backend.app.connect", traced)
+
+    def list_plan(url):
+        statements.clear()
+        assert editor.get(url).status_code == 200
+        sql = next(row for row in statements if "UNION ALL" in row and "FROM items" in row)
+        with contextmanager_connection(path) as db:
+            return " | ".join(row[3] for row in db.execute("EXPLAIN QUERY PLAN " + sql))
+
+    plan = list_plan("/api/items?limit=3&page=2")
+    assert "idx_items_recent" in plan and "idx_items_public_recent" in plan, plan
+    assert not re.search(r"SCAN items(?! USING INDEX)", plan), plan
+    cursor_plan = list_plan("/api/items?limit=3&after=1700000300,5")
+    assert "SEARCH items USING INDEX idx_items_recent" in cursor_plan, cursor_plan
+    assert "idx_items_public_recent" in cursor_plan, cursor_plan
+    assert not re.search(r"SCAN items(?! USING INDEX)", cursor_plan), cursor_plan
+
+
+def test_item_cursor_pagination_matches_page_mode(system):
+    app, path = system
+    editor, eh = account(app, "editor")
+    reader, _ = account(app, "reader", admin=False)
+    ids = [add(editor, eh, f"续页作品{n}")["id"] for n in range(7)]
+    with contextmanager_connection(path) as db:
+        db.execute("UPDATE items SET created_at=1700000000+id,updated_at=1700000000+id "
+                   "WHERE id BETWEEN ? AND ?", (ids[0], ids[-1]))
+        db.execute("UPDATE items SET is_public=0 WHERE id=?", (ids[3],))
+    fields = {"id", "title", "item_type", "version", "cover_url", "creator", "release_year",
+              "tags", "updated_at", "is_public", "owner_id", "view_count"}
+    paged = [row for page in (1, 2, 3) for row in reader.get(f"/api/items?limit=2&page={page}").json["items"]]
+    assert paged and all(set(row) == fields for row in paged)
+    assert ids[3] not in {row["id"] for row in paged}
+    walked, url = [], "/api/items?limit=2"
+    for _step in range(10):
+        page = reader.get(url).json
+        walked += page["items"]
+        if not page["items"]:
+            break
+        last = page["items"][-1]
+        url = f"/api/items?limit=2&after={last['updated_at']},{last['id']}"
+    assert [row["id"] for row in walked] == [row["id"] for row in paged]
+    assert len({row["id"] for row in walked}) == len(walked) == 6
+    after = f"{walked[1]['updated_at']},{walked[1]['id']}"
+    continued = reader.get(f"/api/items?limit=2&after={after}").json["items"]
+    assert reader.get(f"/api/items?limit=2&after={after}&page=3").json["items"] == continued
+    typed = reader.get(f"/api/items?limit=2&after={after}&type=movie").json
+    assert typed["items"] and all(row["item_type"] == "movie" for row in typed["items"])
+    assert editor.get("/api/items?limit=20").json["total"] == 7
+    assert reader.get("/api/items?after=1").status_code == 400
+    assert reader.get("/api/items?after=1,b").status_code == 400
+    assert reader.get("/api/items?after=-1,2").status_code == 400
+
+
+def test_item_rank_reads_single_cached_stat(system, monkeypatch):
+    app, path = system
+    editor, eh = account(app, "editor")
+    reader, rh = account(app, "reader", admin=False)
+    item = add(editor, eh)
+    hits = []
+
+    class Cache:
+        def __init__(self, stats):
+            self.stats = stats
+
+        def hget(self, key, field):
+            hits.append(field)
+            return self.stats.get(field)
+
+        def delete(self, *keys):
+            return 1
+
+    cached = json.dumps({"rank": 4, "heat": 88, "favorite_count": 6, "comment_count": 2})
+    monkeypatch.setattr("backend.hot.client", lambda config: Cache({str(item["id"]): cached}))
+
+    def forbidden(_db):
+        raise AssertionError("详情页不应再跑全量热榜聚合")
+
+    monkeypatch.setattr("backend.hot.leaderboard", forbidden)
+    detail = reader.get(f"/api/items/{item['id']}").json
+    assert (detail["rank"], detail["heat"]) == (4, 88)
+    assert (detail["favorite_count"], detail["comment_count"]) == (6, 2)
+    assert hits == [str(item["id"])]
+    assert reader.get(f"/api/items/{item['id']}/engagement?rank_only=1").json == {"rank": 4, "heat": 88}
+
+    rebuilt = []
+
+    def counted(db):
+        rebuilt.append(1)
+        return [{"id": item["id"], "rank": 2, "heat": 42, "favorite_count": 3, "comment_count": 1}]
+
+    monkeypatch.setattr("backend.hot.leaderboard", counted)
+    monkeypatch.setattr("backend.hot.client", lambda config: Cache({}))
+    assert reader.get(f"/api/items/{item['id']}/engagement?rank_only=1").json == {"rank": 2, "heat": 42}
+    assert rebuilt
+
+    monkeypatch.undo()
+    with contextmanager_connection(path) as db:
+        expected = next(row for row in hot.leaderboard(db) if row["id"] == item["id"])
+    live = reader.get(f"/api/items/{item['id']}/engagement?rank_only=1").json
+    assert live == {"rank": expected["rank"], "heat": expected["heat"]}
+    assert {"rank", "heat", "favorite_count", "comment_count"} <= set(expected)
+
+def test_item_rank_skips_aggregate_for_items_without_activity(system, monkeypatch):
+    app, path = system
+    editor, eh = account(app, "editor")
+    quiet = add(editor, eh, "没有任何互动的作品")
+    busy = add(editor, eh, "有收藏的作品")
+    reader, _ = account(app, "reader", admin=False)
+    with contextmanager_connection(path) as db:
+        reader_id = db.execute("SELECT id FROM users WHERE username='reader'").fetchone()[0]
+        db.execute("INSERT INTO favorites(user_id,item_id) VALUES(?,?)", (reader_id, busy["id"]))
+
+    class Cache:
+        def hget(self, key, field):
+            return None
+
+        def delete(self, *keys):
+            return 1
+
+    monkeypatch.setattr("backend.hot.client", lambda config: Cache())
+    aggregated = []
+
+    def counting(db):
+        aggregated.append(1)
+        return []
+
+    monkeypatch.setattr("backend.hot.leaderboard", counting)
+    # 详情页的轮询接口不写浏览日志，最能体现"没有互动就不该聚合"。
+    quiet_rank = reader.get(f"/api/items/{quiet['id']}/engagement?rank_only=1").json
+    assert quiet_rank == {"rank": None, "heat": 0}
+    assert aggregated == [], "没有任何互动的作品不该触发全量热榜聚合"
+    reader.get(f"/api/items/{busy['id']}/engagement?rank_only=1")
+    assert aggregated == [1], "有互动的作品仍需回落到全量聚合取真实名次"

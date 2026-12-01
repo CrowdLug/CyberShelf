@@ -29,6 +29,15 @@ Copy-Item .env.example .env
 
 首次初始化会生成 `data/app.db`，导入 48 条演示作品，并把管理员账号和随机密码写到 `data/demo-account.txt`。用文本编辑器打开该文件查看你这台电脑的登录信息。再次运行初始化会保留已有演示账号的密码。
 
+作品之间的关联来自人工维护的 `datasets/relations.tsv`（52 条边，覆盖全部 48 部作品，关系类型有 `INSPIRED_BY`、`REFERENCES`、`SIMILAR_TO`、`RELATED_TO`）。修改数据集后重建：
+
+```powershell
+.\.venv\Scripts\python.exe -m scripts.build_links --dry-run   # 只校验：标题是否都在馆藏、关系类型是否合法
+.\.venv\Scripts\python.exe -m scripts.build_links             # 幂等写入，并清理早期脚本生成的“演示关联”行
+```
+
+脚本不触发数据库迁移，可以在服务运行期间安全执行。
+
 ### 3. 准备语义搜索（可选）
 
 需要演示「相关作品」和混合检索时，把中文 BGE 模型放到项目内。默认模型是 `bge-small-zh-v1.5`（512 维），与 `backend/config.py` 的默认值和 `.env.example` 一致。想改用 1024 维的 `bge-large-zh-v1.5` 时，除了准备模型目录，还要在 `.env` 里同时改 `CYBERSHELF_MODEL_PATH` 和 `CYBERSHELF_CHROMA_COLLECTION`。
@@ -85,7 +94,7 @@ Gemini 联网回答可用自己的 `CYBERSHELF_GEMINI_API_KEY` 启用。问答�
 
 ## 技术与目录
 
-SQLite 保存作品、权限、互动和索引任务，共 12 张关系表。建表脚本 `backend/db/schema.sql` 是唯一权威，13 个显式索引在 `backend/db/indexes.sql`，全文索引、触发器与巡检视图在 `backend/db/search_index.sql`；旧库由 `backend/database.py` 迁移，当前 `PRAGMA user_version=4`。FTS5 负责关键词检索，索引载荷是 `items.search_tokens`，由触发器与主表同步；递归 CTE 查询作品关联。默认模型 `bge-small-zh-v1.5` 生成 512 维文本向量，Chroma 提供相似度查询，混合检索用 RRF 合并候选。Worker 异步同步向量索引，Redis 缓存热榜，浏览器缓存带版本的界面资源。
+SQLite 保存作品、权限、互动和索引任务，共 12 张关系表。建表脚本 `backend/db/schema.sql` 是唯一权威，14 个显式索引在 `backend/db/indexes.sql`，全文索引、触发器与巡检视图在 `backend/db/search_index.sql`；旧库由 `backend/database.py` 迁移，当前 `PRAGMA user_version=4`。FTS5 负责关键词检索，索引载荷是 `items.search_tokens`，由触发器与主表同步；递归 CTE 查询作品关联。默认模型 `bge-small-zh-v1.5` 生成 512 维文本向量，Chroma 提供相似度查询，混合检索用 RRF 合并候选。Worker 异步同步向量索引，Redis 缓存热榜，浏览器缓存带版本的界面资源。
 
 | 路径 | 内容 |
 |---|---|
@@ -98,9 +107,10 @@ SQLite 保存作品、权限、互动和索引任务，共 12 张关系表。建
 ```powershell
 .\.venv\Scripts\python.exe -m pytest -q tests
 .\.venv\Scripts\python.exe -m scripts.check_database --schema-diff
+.\.venv\Scripts\python.exe -m scripts.benchmark_queries
 ```
 
-`tests/` 目录当前收集 77 项测试。命令里的解释器优先用项目根目录的 `.venv`；本机没有 `.venv` 时，改用 `data/runtime-python.txt` 记录的绝对路径。`--schema-diff` 会把新建库的结构与当前库逐项比对，结构漂移时直接报错退出。
+`tests/` 目录当前收集 86 项测试。命令里的解释器优先用项目根目录的 `.venv`；本机没有 `.venv` 时，改用 `data/runtime-python.txt` 记录的绝对路径。`--schema-diff` 会把新建库的结构与当前库逐项比对，结构漂移时直接报错退出。
 
 - [数据库 E-R 图（当前 12 张关系表）](docs/ER图.md)
 - [数据库设计与实施报告](docs/数据库设计与实施报告.md)
