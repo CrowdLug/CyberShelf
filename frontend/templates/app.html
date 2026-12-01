@@ -3,7 +3,7 @@
 <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
-    <meta name="theme-color" content="#f4f1ea">
+    <meta name="theme-color" content="#faf8f2">
     <title>CyberShelf · 灵感橱窗</title>
     <link rel="icon" href="data:,">
     <link rel="stylesheet" href="{{ static_asset('vendor/bootstrap.min.css') }}">
@@ -13,6 +13,7 @@
     <script defer src="{{ static_asset('js/app.js') }}"></script>
 </head>
 <body data-graph-script="{{ graph_script }}" data-performance-script="{{ performance_script }}" data-page="{{ page|default('', true) }}" data-item-id="{{ item_id|default('', true) }}">
+    <a class="skip-content" href="#content">跳到主要内容</a>
     <div class="shell">
         <aside class="sidebar" id="navigation">
             <a class="brand" href="/">
@@ -39,7 +40,7 @@
                 <button class="mobile-menu btn-secondary" type="button" data-action="toggle-navigation" aria-controls="navigation" aria-expanded="false">菜单</button>
                 <strong id="breadcrumb">发现</strong>
             </header>
-            <main class="main" id="content" aria-busy="true">
+            <main class="main" id="content" aria-busy="true" tabindex="-1">
                 <p class="loading" role="status">正在加载工作台…</p>
             </main>
         </div>

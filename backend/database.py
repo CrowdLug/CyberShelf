@@ -2,6 +2,19 @@ import sqlite3
 from contextlib import contextmanager
 from pathlib import Path
 
+SCHEMA_VERSION = 4
+BASE_FILES = ("schema.sql", "indexes.sql")
+INDEX_FILE = "search_index.sql"
+LEGACY_ITEM_COLUMNS = (
+    ("creator", "TEXT NOT NULL DEFAULT ''"),
+    ("release_year", "TEXT NOT NULL DEFAULT ''"),
+    ("tags", "TEXT NOT NULL DEFAULT ''"),
+    ("cover_url", "TEXT NOT NULL DEFAULT ''"),
+    ("source_url", "TEXT NOT NULL DEFAULT ''"),
+    ("is_public", "INTEGER NOT NULL DEFAULT 0 CHECK(is_public IN (0,1))"),
+)
+LEGACY_REVISION_COLUMNS = LEGACY_ITEM_COLUMNS[:5]
+
 
 def connect(path):
     db = sqlite3.connect(path, timeout=5, isolation_level=None)
@@ -15,33 +28,129 @@ def initialize(path):
     path = Path(path)
     path.parent.mkdir(parents=True, exist_ok=True)
     source = Path(__file__).with_name("db")
+    base_ddl = "\n".join((source / name).read_text(encoding="utf-8") for name in BASE_FILES)
+    index_ddl = (source / INDEX_FILE).read_text(encoding="utf-8")
     with contextmanager_connection(path) as db:
         db.execute("PRAGMA journal_mode=WAL")
-        ddl = "\n".join((source / name).read_text(encoding="utf-8") for name in ("schema.sql", "indexes.sql"))
-        db.executescript("BEGIN IMMEDIATE;\n" + ddl + "\nCOMMIT;")
         with transaction(db):
-            if db.execute("PRAGMA user_version").fetchone()[0] < 1:
-                for table in ("items", "item_revisions"):
-                    for name in ("creator", "release_year", "tags", "cover_url", "source_url"):
-                        db.execute(f"ALTER TABLE {table} ADD COLUMN {name} TEXT NOT NULL DEFAULT ''")
-                db.execute("ALTER TABLE items ADD COLUMN is_public INTEGER NOT NULL DEFAULT 0 CHECK(is_public IN (0,1))")
+            version = db.execute("PRAGMA user_version").fetchone()[0]
+            legacy_tables = []
+            if version < 3:
+                # Keep the parent and its attachments together until both copies succeed.
+                for table in ("submissions", "submission_files"):
+                    if _has_table(db, table):
+                        db.execute(f"ALTER TABLE {table} RENAME TO {table}_before_v3")
+                        legacy_tables.append(table)
+                db.execute("DROP INDEX IF EXISTS idx_submissions_author")
+                db.execute("DROP INDEX IF EXISTS idx_submissions_queue")
+
+            # executescript commits an open transaction. Execute complete DDL statements
+            # individually so copying old data and advancing the version are atomic.
+            _run_ddl(db, base_ddl)
+            if version < 1:
+                _add_columns(db, "items", LEGACY_ITEM_COLUMNS)
+                _add_columns(db, "item_revisions", LEGACY_REVISION_COLUMNS)
                 db.execute("UPDATE items SET is_public=1 WHERE owner_id IN (SELECT id FROM users WHERE is_admin=1)")
-                db.execute("PRAGMA user_version=1")
-            if db.execute("PRAGMA user_version").fetchone()[0] < 2:
-                # A reader owns the group. The work can belong to any catalog editor.
-                db.execute("""CREATE TABLE collection_items_v2 (
-                    owner_id INTEGER NOT NULL,
-                    collection_id INTEGER NOT NULL,
-                    item_id INTEGER NOT NULL REFERENCES items(id),
-                    added_at INTEGER NOT NULL DEFAULT (unixepoch()),
-                    PRIMARY KEY(collection_id, item_id),
-                    FOREIGN KEY(owner_id, collection_id) REFERENCES collections(owner_id, id) ON DELETE CASCADE
-                )""")
-                db.execute("""INSERT INTO collection_items_v2(owner_id,collection_id,item_id,added_at)
-                              SELECT owner_id,collection_id,item_id,added_at FROM collection_items""")
-                db.execute("DROP TABLE collection_items")
-                db.execute("ALTER TABLE collection_items_v2 RENAME TO collection_items")
-                db.execute("PRAGMA user_version=2")
+            if version < 2 and _collection_items_legacy(db):
+                _rebuild_collection_items(db)
+            if version < 3 and legacy_tables:
+                for table in legacy_tables:
+                    _copy_shared_columns(db, table, f"{table}_before_v3")
+                for table in reversed(legacy_tables):
+                    db.execute(f"DROP TABLE {table}_before_v3")
+
+            # v4: the search index payload moves into items.search_tokens and item_fts
+            # becomes an external-content table, so the body text is stored once.
+            _add_columns(db, "items", (("search_tokens", "TEXT NOT NULL DEFAULT ''"),))
+            stale_index = _has_table(db, "item_fts") and not _fts_is_external(db)
+            if stale_index:
+                db.execute("DROP TABLE item_fts")
+            _run_ddl(db, index_ddl)
+            if version < SCHEMA_VERSION or stale_index:
+                # Build the index from the content table first: the 'delete' commands the
+                # triggers emit are only valid for rows the index already contains.
+                db.execute("INSERT INTO item_fts(item_fts) VALUES('rebuild')")
+                _backfill_tokens(db)
+                db.execute("INSERT INTO item_fts(item_fts) VALUES('rebuild')")
+            db.execute("ANALYZE")
+            db.execute(f"PRAGMA user_version={SCHEMA_VERSION}")
+
+
+def _run_ddl(db, text):
+    statement = ""
+    for line in text.splitlines(keepends=True):
+        statement += line
+        if sqlite3.complete_statement(statement):
+            db.execute(statement)
+            statement = ""
+    if statement.strip():
+        raise ValueError("Incomplete schema DDL")
+
+
+def _has_table(db, name):
+    row = db.execute(
+        "SELECT 1 FROM sqlite_schema WHERE type='table' AND name=?", (name,)
+    ).fetchone()
+    return row is not None
+
+
+def _columns(db, table):
+    return [row[1] for row in db.execute(f"PRAGMA table_info({table})")]
+
+
+def _add_columns(db, table, columns):
+    existing = set(_columns(db, table))
+    for name, ddl in columns:
+        if name not in existing:
+            db.execute(f"ALTER TABLE {table} ADD COLUMN {name} {ddl}")
+
+
+def _fts_is_external(db):
+    row = db.execute("SELECT sql FROM sqlite_schema WHERE name='item_fts'").fetchone()
+    return bool(row and row[0] and "content=" in row[0].replace(" ", ""))
+
+
+def _collection_items_legacy(db):
+    return any(
+        row[2] == "items" and row[3] == "owner_id"
+        for row in db.execute("PRAGMA foreign_key_list(collection_items)")
+    )
+
+
+def _rebuild_collection_items(db):
+    # A reader owns the group. The work can belong to any catalog editor.
+    db.execute("""CREATE TABLE collection_items_v2 (
+        owner_id INTEGER NOT NULL,
+        collection_id INTEGER NOT NULL,
+        item_id INTEGER NOT NULL REFERENCES items(id),
+        added_at INTEGER NOT NULL DEFAULT (unixepoch()),
+        PRIMARY KEY(collection_id, item_id),
+        FOREIGN KEY(owner_id, collection_id) REFERENCES collections(owner_id, id) ON DELETE CASCADE
+    )""")
+    db.execute("""INSERT INTO collection_items_v2(owner_id,collection_id,item_id,added_at)
+                  SELECT owner_id,collection_id,item_id,added_at FROM collection_items""")
+    db.execute("DROP TABLE collection_items")
+    db.execute("ALTER TABLE collection_items_v2 RENAME TO collection_items")
+
+
+def _copy_shared_columns(db, table, source):
+    old = set(_columns(db, source))
+    shared = [name for name in _columns(db, table) if name in old]
+    columns = ",".join(shared)
+    db.execute(f"INSERT INTO {table}({columns}) SELECT {columns} FROM {source}")
+
+
+def _backfill_tokens(db):
+    from backend.search import tokens_for
+
+    rows = db.execute(
+        "SELECT id,title,description,item_type FROM items WHERE trim(search_tokens)='' AND trim(title)<>''"
+    ).fetchall()
+    for row in rows:
+        db.execute(
+            "UPDATE items SET search_tokens=? WHERE id=?",
+            (tokens_for(row["title"], row["description"], row["item_type"]), row["id"]),
+        )
 
 
 @contextmanager

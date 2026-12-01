@@ -61,7 +61,7 @@ def _single_worker(db_path):
                 fcntl.flock(handle, fcntl.LOCK_UN)
 
 
-def _claim(db, lease_seconds):
+def _claim(db, lease_seconds, max_attempts=6):
     now = int(time.time())
     with transaction(db):
         db.execute(
@@ -71,6 +71,15 @@ def _claim(db, lease_seconds):
             WHERE status='processing' AND claimed_at <= ?
             """,
             (now, now - lease_seconds),
+        )
+        db.execute(
+            """
+            UPDATE sync_jobs
+            SET status='failed', claimed_at=NULL, claim_token=NULL,
+                last_error='超过最大尝试次数', finished_at=?
+            WHERE status='pending' AND attempts>=?
+            """,
+            (now, max_attempts),
         )
         return db.execute(
             """
@@ -141,15 +150,19 @@ def run_once(config):
         if not acquired:
             return False
         with contextmanager_connection(config["DB_PATH"]) as db:
-            job = _claim(db, int(config.get("WORKER_LEASE_SECONDS", 30)))
+            max_attempts = int(config.get("WORKER_MAX_ATTEMPTS", 6))
+            job = _claim(db, int(config.get("WORKER_LEASE_SECONDS", 30)), max_attempts)
             if job is None:
                 return False
             try:
                 outcome = _apply(db, config, job)
             except vector.VectorUnavailable as error:
-                failed = job["attempts"] >= int(config.get("WORKER_MAX_ATTEMPTS", 6))
+                failed = job["attempts"] >= max_attempts
                 delay = min(60, 2 ** min(job["attempts"], 6))
                 _finish(db, job, "failed" if failed else "pending", str(error)[:1000], delay)
+            except Exception as error:
+                # A poisoned job must not keep the worker in a crash loop.
+                _finish(db, job, "failed", f"{type(error).__name__}: {error}"[:1000])
             else:
                 _finish(db, job, outcome)
             return True

@@ -1,6 +1,8 @@
 import json
+import re
 import secrets
 import sqlite3
+from datetime import timedelta
 from hashlib import sha256
 from pathlib import Path
 from threading import Lock
@@ -11,17 +13,25 @@ from werkzeug.exceptions import HTTPException
 from backend.config import ROOT, settings
 from backend.database import connect, initialize
 
+# Status code per SQLite extended constraint error name.
+CONSTRAINTS = {
+    "SQLITE_CONSTRAINT_UNIQUE": (409, "唯一约束冲突"),
+    "SQLITE_CONSTRAINT_PRIMARYKEY": (409, "唯一约束冲突"),
+    "SQLITE_CONSTRAINT_FOREIGNKEY": (400, "外键约束失败"),
+    "SQLITE_CONSTRAINT_CHECK": (400, "CHECK 约束失败"),
+    "SQLITE_CONSTRAINT_NOTNULL": (400, "非空约束失败"),
+}
+CONSTRAINT_IDENTIFIER = re.compile(r"[A-Za-z_][A-Za-z0-9_]{0,63}(?:\.[A-Za-z_][A-Za-z0-9_]{0,63})?")
+
+# Covers may be external HTTPS URLs; styles and scripts are same-origin files only.
+CSP = ("default-src 'self'; img-src 'self' https: data:; style-src 'self'; "
+       "object-src 'none'; base-uri 'self'; frame-ancestors 'none'")
+
 
 def secret_key(config):
-    if config["SECRET_KEY"]:
-        return config["SECRET_KEY"]
-    path = Path(config["DB_PATH"]).with_name("session.key")
-    try:
-        with path.open("x", encoding="ascii") as file:
-            file.write(secrets.token_hex(32))
-    except FileExistsError:
-        pass
-    return path.read_text(encoding="ascii")
+    if not config["SECRET_KEY"]:
+        raise RuntimeError("缺少会话密钥，请设置环境变量 CYBERSHELF_SECRET_KEY 后重启服务")
+    return config["SECRET_KEY"]
 
 
 def create_app(overrides=None):
@@ -34,7 +44,9 @@ def create_app(overrides=None):
     app.secret_key = secret_key(app.config)
     app.extensions["cybershelf_checks"] = {"lock": Lock()}
     app.config.update(SESSION_COOKIE_HTTPONLY=True, SESSION_COOKIE_SAMESITE="Lax",
-                      SESSION_COOKIE_NAME="cybershelf_session", MAX_CONTENT_LENGTH=65536)
+                      SESSION_COOKIE_SECURE=bool(app.config["SESSION_COOKIE_SECURE"]),
+                      SESSION_COOKIE_NAME="cybershelf_session", MAX_CONTENT_LENGTH=65536,
+                      PERMANENT_SESSION_LIFETIME=timedelta(hours=12))
 
     assets = {
         file.relative_to(frontend / "static").as_posix(): sha256(file.read_bytes()).hexdigest()[:12]
@@ -56,6 +68,13 @@ def create_app(overrides=None):
             elif filename.endswith(".webp"):
                 response.content_type = "image/webp"
                 response.headers["Cache-Control"] = "public, max-age=3600"
+        return response
+
+    @app.after_request
+    def security_headers(response):
+        response.headers.setdefault("X-Content-Type-Options", "nosniff")
+        response.headers.setdefault("X-Frame-Options", "DENY")
+        response.headers.setdefault("Content-Security-Policy", CSP)
         return response
 
     @app.before_request
@@ -94,7 +113,11 @@ def create_app(overrides=None):
     @app.errorhandler(sqlite3.IntegrityError)
     def constraint_error(error):
         app.logger.info("Constraint prevented write: %s", error)
-        return jsonify(error="数据已存在或违反完整性约束"), 409
+        status, label = CONSTRAINTS.get(getattr(error, "sqlite_errorname", ""), (409, "未知约束"))
+        # Only schema identifiers are echoed; other text may quote statement content.
+        tail = str(error).rpartition(" failed: ")[2]
+        name = tail if CONSTRAINT_IDENTIFIER.fullmatch(tail) else ""
+        return jsonify(error=f"数据已存在或违反完整性约束（{label}{'：' + name if name else ''}）"), status
 
     @app.get("/")
     @app.get("/<any(items,search,graph,performance,admin,auth,favorites,ask,submissions):page>")
@@ -121,7 +144,9 @@ def create_app(overrides=None):
             return json.loads(path.read_text(encoding="utf-8")) if path.is_file() else default
 
         graph_report = report("graph.json", {})
-        return jsonify(results=graph_report.get("results", []), retrieval=report("search.json", None))
+        production = report("graph-production.json", {})
+        return jsonify(results=graph_report.get("results", []), production=production.get("results", []),
+                       retrieval=report("search.json", None))
 
     from backend.api import api
     from backend.submissions import submission

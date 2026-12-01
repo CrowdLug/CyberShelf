@@ -25,12 +25,16 @@ def main():
         return
 
     print("向量同步 Worker 已启动。按 Ctrl+C 停止。", flush=True)
-    try:
-        while True:
+    while True:
+        try:
             if not run_once(config):
                 time.sleep(1)
-    except KeyboardInterrupt:
-        print("向量同步 Worker 已停止。", flush=True)
+        except KeyboardInterrupt:
+            print("向量同步 Worker 已停止。", flush=True)
+            return
+        except Exception as error:
+            print(f"任务处理失败：{type(error).__name__}: {error}", flush=True)
+            time.sleep(2)
 
 
 if __name__ == "__main__":

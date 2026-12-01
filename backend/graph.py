@@ -11,8 +11,8 @@ WITH RECURSIVE walk(node, ids, titles, relations, depth) AS (
     FROM walk
     JOIN links edge ON edge.owner_id=:owner AND edge.from_item_id=walk.node
     JOIN items dest ON dest.id=edge.to_item_id AND dest.owner_id=:owner
-    WHERE walk.depth<:depth AND dest.deleted_at IS NULL
-      AND (:relation IS NULL OR edge.relation_type=:relation)
+    WHERE walk.depth<:depth AND dest.deleted_at IS NULL {visibility_filter}
+      {relation_filter}
       AND NOT EXISTS (SELECT 1 FROM json_each(walk.ids) AS visited WHERE visited.value=dest.id)
     LIMIT :budget
 )
@@ -29,15 +29,24 @@ WITH RECURSIVE reachable(node,depth) AS (
     JOIN links edge ON edge.owner_id=:owner AND edge.from_item_id=reachable.node
     JOIN items next ON next.id=edge.to_item_id AND next.owner_id=:owner
     WHERE reachable.depth<:depth AND next.deleted_at IS NULL AND (:public_only=0 OR next.is_public=1)
-      AND (:relation IS NULL OR edge.relation_type=:relation)
+      {relation_filter}
 )
 SELECT DISTINCT node FROM reachable WHERE node<>:start
 """
 
 
+def relation_filter(relation):
+    return "AND edge.relation_type=:relation" if relation is not None else ""
+
+
+def path_query(relation, public_only=False):
+    return GRAPH_SQL.format(relation_filter=relation_filter(relation),
+                            visibility_filter="AND dest.is_public=1" if public_only else "")
+
+
 def paths(db, owner, start, depth, relation=None, budget=501, *, public_only=False):
     query = dict(owner=owner, start=start, depth=depth, relation=relation, budget=budget)
-    sql = GRAPH_SQL.replace("dest.deleted_at IS NULL", "dest.deleted_at IS NULL AND dest.is_public=1") if public_only else GRAPH_SQL
+    sql = path_query(relation, public_only)
     return [
         {**{key: json.loads(row[key]) for key in ("ids", "titles", "relations")}, "depth": row["depth"]}
         for row in db.execute(sql, query)
@@ -46,4 +55,5 @@ def paths(db, owner, start, depth, relation=None, budget=501, *, public_only=Fal
 
 def scope(db, owner, start, depth, relation=None, *, public_only=False):
     query = dict(owner=owner, start=start, depth=depth, relation=relation, public_only=public_only)
-    return [row["node"] for row in db.execute(SCOPE_SQL, query)]
+    sql = SCOPE_SQL.format(relation_filter=relation_filter(relation))
+    return [row["node"] for row in db.execute(sql, query)]

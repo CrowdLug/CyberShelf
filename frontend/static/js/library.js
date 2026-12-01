@@ -18,13 +18,23 @@ function gallery(items, message) {
 }
 
 async function libraryHome() {
-    const hero = `<section class="hero"><h1>好作品，慢慢发现</h1>
-        <p>电影、书、音乐和更多。找到你的下一部心头好。</p>
+    const hero = `<section class="hero"><div class="hero-copy"><h1>好作品，<br><em>慢慢发现。</em></h1>
+        <p>在电影、书页与唱片之间，找到你的下一部收藏。</p>
         ${user ? `<form class="hero-search" method="get" action="/search">
-        <input name="q" aria-label="搜索作品" placeholder="试试：找点烧脑的科幻作品" required maxlength="240">${submit("搜索")}</form>`
-            : '<div class="hero-actions"><a class="hero-button" href="/auth">登录或注册 →</a></div>'}</section>`;
+        <input name="q" aria-label="搜索作品" placeholder="搜索作品、作者或主题" required maxlength="240">${submit("搜索")}</form>`
+            : '<div class="hero-actions"><a class="hero-button" href="/auth">登录或注册 <span aria-hidden="true">↗</span></a></div>'}</div>
+        <div class="hero-art" aria-hidden="true"><div class="record-disc"></div>
+        <img class="album-sleeve" src="/static/images/originals/work-26.webp" alt="">
+        <img class="poster-print" src="/static/images/originals/work-07.webp" alt="">
+        <img class="book-jacket" src="/static/images/originals/work-38.webp" alt=""></div></section>`;
     main.innerHTML = hero;
-    if (!user) return;
+    if (!user) {
+        main.insertAdjacentHTML("beforeend", `<header class="section-head"><h2>浏览分类</h2></header>
+            <nav class="category-shelves" aria-label="作品分类">${Object.entries(types).map(([type, name]) =>
+                `<a href="/auth?next=${encodeURIComponent("/items?type=" + type)}"><span class="shelf-image cover-${type}" aria-hidden="true"></span>
+                <strong>${esc(name)}</strong><span aria-hidden="true">↗</span></a>`).join("")}</nav>`);
+        return;
+    }
     main.insertAdjacentHTML("beforeend", '<div id="home-recent"><p class="loading">正在加载作品…</p></div><div id="home-trending" class="subsection"></div>');
     const recent = document.querySelector("#home-recent");
     const trendingSection = document.querySelector("#home-trending");
@@ -34,11 +44,13 @@ async function libraryHome() {
             + gallery(items, "馆藏还没有作品。");
     }).catch(error => { recent.innerHTML = empty(esc(error.message)); });
 
-    const loadTrending = api("/api/hot").then(({ items: hotItems }) => {
+    const loadTrending = api("/api/hot").then(({ items: hotItems, source }) => {
         const trending = hotItems.slice(0, 6).map(row => `<li><span class="rank-number">${Number(row.rank)}</span>
             <div class="record-body">${itemLink(row)} <small>${esc(types[row.item_type])}</small></div>
             <span class="print">${Number(row.heat)} 热度</span></li>`).join("");
-        trendingSection.innerHTML = panel("现在热门", trending ? `<ol class="ranked">${trending}</ol>` : empty("还没有热门作品。"));
+        const sources = { redis: "Redis 缓存", sqlite: "SQLite 计算" };
+        trendingSection.innerHTML = panel("现在热门", trending ? `<ol class="ranked">${trending}</ol>` : empty("还没有热门作品。"),
+            sources[source] ? pill(sources[source]) : "");
     }).catch(error => { trendingSection.innerHTML = panel("现在热门", empty(esc(error.message))); });
     await Promise.all([loadRecent, loadTrending]);
 }
@@ -52,9 +64,10 @@ async function libraryItems() {
         if (filter) target.set("type", filter);
         return `<a href="/items?${esc(target)}">${label}</a>`;
     };
-    main.innerHTML = heading("馆藏", "按类别浏览，打开作品可以收藏、评论和查看更多资料。")
-        + `<form class="toolbar" method="get" action="/items"><label>类别<select name="type">${options(types, filter, "全部作品")}</select></label>${submit("筛选")}</form>`
-        + `<p class="print">共 ${Number(total)} 部作品</p><div class="subsection">${gallery(items, "这一类别暂时没有作品。")}</div>`
+    const filters = [["", "全部"], ...Object.entries(types)].map(([key, name]) =>
+        `<a href="/items${key ? "?type=" + key : ""}"${key === filter ? ' aria-current="page"' : ""}>${esc(name)}</a>`).join("");
+    main.innerHTML = heading("馆藏", "", `<span class="catalog-count">共 <b>${Number(total)}</b> 部作品</span>`)
+        + `<nav class="category-bar catalog-tabs" aria-label="作品类别">${filters}</nav>${gallery(items, "这一类别暂时没有作品。")}`
         + (pages > 1 ? `<nav class="search-tabs" aria-label="馆藏分页">${page > 1 ? pageLink(page-1,"上一页") : ""}
             <span>第 ${page} / ${pages} 页</span> ${page < pages ? pageLink(page+1,"下一页") : ""}</nav>` : "");
     if (user.is_admin) {

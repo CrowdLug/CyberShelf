@@ -31,14 +31,14 @@ Copy-Item .env.example .env
 
 ### 3. 准备语义搜索（可选）
 
-需要演示「相关作品」和混合检索时，下载 BGE Large 中文模型，约 1.3 GB。命令固定到包含 Safetensors 权重的上游版本。已有完整模型目录时，也可以把它放到 `models/bge-large-zh-v1.5/`。
+需要演示「相关作品」和混合检索时，把中文 BGE 模型放到项目内。默认模型是 `bge-small-zh-v1.5`（512 维），与 `backend/config.py` 的默认值和 `.env.example` 一致。想改用 1024 维的 `bge-large-zh-v1.5` 时，除了准备模型目录，还要在 `.env` 里同时改 `CYBERSHELF_MODEL_PATH` 和 `CYBERSHELF_CHROMA_COLLECTION`。
 
 ```powershell
-.\.venv\Scripts\hf.exe download BAAI/bge-large-zh-v1.5 --revision 300f738 --include '*.json' --include 'vocab.txt' --include 'model.safetensors' --local-dir models/bge-large-zh-v1.5
-Test-Path .\models\bge-large-zh-v1.5\model.safetensors
+.\.venv\Scripts\hf.exe download BAAI/bge-small-zh-v1.5 --include '*.json' --include 'vocab.txt' --include 'model.safetensors' --local-dir models/bge-small-zh-v1.5
+Test-Path .\models\bge-small-zh-v1.5\model.safetensors
 ```
 
-看到 `True` 后继续。下载来源见 [BAAI 模型文件](https://huggingface.co/BAAI/bge-large-zh-v1.5/tree/300f738)。`.env.example` 已设置该模型路径和独立的 1024 维集合名。
+看到 `True` 后继续。下载来源见 [BAAI 模型文件](https://huggingface.co/BAAI/bge-small-zh-v1.5)。`.env.example` 与 `backend/config.py` 的默认值一致：模型路径 `models/bge-small-zh-v1.5`，Chroma 集合名 `cybershelf_items`。项目内没有这个模型目录时，`backend/config.py` 会回退到同级 `cyber-window/models/bge-small-zh-v1.5`。
 
 ### 4. 启动并登录
 
@@ -85,7 +85,7 @@ Gemini 联网回答可用自己的 `CYBERSHELF_GEMINI_API_KEY` 启用。问答�
 
 ## 技术与目录
 
-SQLite 保存作品、权限、互动和索引任务，FTS5 负责关键词检索，递归 CTE 查询作品关联。BGE 生成 1024 维文本向量，Chroma 提供相似度查询，混合检索用 RRF 合并候选。Worker 异步同步向量索引，Redis 缓存热榜，浏览器缓存带版本的界面资源。
+SQLite 保存作品、权限、互动和索引任务，共 12 张关系表。建表脚本 `backend/db/schema.sql` 是唯一权威，13 个显式索引在 `backend/db/indexes.sql`，全文索引、触发器与巡检视图在 `backend/db/search_index.sql`；旧库由 `backend/database.py` 迁移，当前 `PRAGMA user_version=4`。FTS5 负责关键词检索，索引载荷是 `items.search_tokens`，由触发器与主表同步；递归 CTE 查询作品关联。默认模型 `bge-small-zh-v1.5` 生成 512 维文本向量，Chroma 提供相似度查询，混合检索用 RRF 合并候选。Worker 异步同步向量索引，Redis 缓存热榜，浏览器缓存带版本的界面资源。
 
 | 路径 | 内容 |
 |---|---|
@@ -97,11 +97,14 @@ SQLite 保存作品、权限、互动和索引任务，FTS5 负责关键词检�
 
 ```powershell
 .\.venv\Scripts\python.exe -m pytest -q tests
-.\.venv\Scripts\python.exe -m scripts.check_database
+.\.venv\Scripts\python.exe -m scripts.check_database --schema-diff
 ```
+
+`tests/` 目录当前收集 77 项测试。命令里的解释器优先用项目根目录的 `.venv`；本机没有 `.venv` 时，改用 `data/runtime-python.txt` 记录的绝对路径。`--schema-diff` 会把新建库的结构与当前库逐项比对，结构漂移时直接报错退出。
 
 - [数据库 E-R 图（当前 12 张关系表）](docs/ER图.md)
 - [数据库设计与实施报告](docs/数据库设计与实施报告.md)
+- [产品介绍与验收报告](docs/产品介绍与验收报告.md)
 - [使用与验收指南](docs/使用与验收指南.md)
 - [实验说明](docs/实验说明.md)
 - [封面来源](datasets/cover-sources.tsv)

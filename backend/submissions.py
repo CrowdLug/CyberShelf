@@ -6,7 +6,7 @@ from flask import Blueprint, Response, abort, current_app, g, jsonify, request, 
 from PIL import Image, ImageOps, UnidentifiedImageError
 
 from backend import hot
-from backend.api import content, field, item_metadata, number, owner, payload, require_admin
+from backend.api import content, field, item_metadata, number, owner, page_args, payload, require_admin
 from backend.app import get_db
 from backend.database import transaction
 from backend.items import audit, insert_item
@@ -70,17 +70,21 @@ def work_file(file):
 
 @submission.get("/submissions")
 def mine():
-    rows = get_db().execute(LIST_SQL + " WHERE s.author_id=? ORDER BY s.updated_at DESC,s.id DESC", (owner(),))
+    limit, offset = page_args()
+    rows = get_db().execute(LIST_SQL + " WHERE s.author_id=? ORDER BY s.updated_at DESC,s.id DESC LIMIT ? OFFSET ?",
+                            (owner(), limit, offset))
     return jsonify(submissions=list(map(dict, rows)))
 
 
 @submission.get("/admin/submissions")
 def queue():
     require_admin()
+    limit, offset = page_args()
     status = request.args.get("status", "pending")
     if status not in {"pending", "returned", "approved"}:
         abort(400, "未知审核状态")
-    rows = get_db().execute(LIST_SQL + " WHERE s.status=? ORDER BY s.updated_at,s.id", (status,))
+    rows = get_db().execute(LIST_SQL + " WHERE s.status=? ORDER BY s.updated_at,s.id LIMIT ? OFFSET ?",
+                            (status, limit, offset))
     return jsonify(submissions=list(map(dict, rows)))
 
 
@@ -175,7 +179,7 @@ def review(submission_id):
         status, item_id = "returned", None
         if action == "approve":
             cover_url = f"/api/submissions/{submission_id}/cover" if row["has_image"] else row["cover_url"]
-            item = insert_item(db, owner(), row["title"], row["description"], row["item_type"],
+            item = insert_item(db, row["author_id"], row["title"], row["description"], row["item_type"],
                                details=(row["creator"], row["release_year"], row["tags"], cover_url, row["source_url"]))
             status, item_id = "approved", item["id"]
         db.execute("""UPDATE submissions SET status=?,item_id=?,reviewer_id=?,note=?,updated_at=unixepoch()

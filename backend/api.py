@@ -1,8 +1,10 @@
 import re
 import sqlite3
 import time
+from contextlib import contextmanager
 from pathlib import Path
 from secrets import token_urlsafe
+from threading import Lock
 from urllib.parse import urlsplit
 
 import redis
@@ -51,9 +53,26 @@ def number(value, name, minimum=1, maximum=2**63-1):
     return result
 
 
+def page_args():
+    limit = number(request.args.get("limit", "100"), "limit", 1, 200)
+    offset = number(request.args.get("offset", "0"), "offset", 0, 2**31-1)
+    return limit, offset
+
+
 def owned_item(db, item_id, deleted=False):
     item_id = number(item_id, "id")
     item = get_item(db, owner(), item_id, deleted)
+    if item is None:
+        abort(404, "找不到内容")
+    return item
+
+
+def any_item(db, item_id, deleted=False):
+    item_id = number(item_id, "id")
+    sql = "SELECT * FROM items WHERE id=?"
+    if not deleted:
+        sql += " AND deleted_at IS NULL"
+    item = db.execute(sql, (item_id,)).fetchone()
     if item is None:
         abort(404, "找不到内容")
     return item
@@ -98,6 +117,7 @@ def content(data):
 
 def identity(user):
     session.clear()
+    session.permanent = True
     if user:
         session["user_id"] = user["id"]
     session["csrf"] = token_urlsafe(32)
@@ -156,7 +176,7 @@ def logout():
 def list_items():
     db = get_db()
     item_type = request.args.get("type") or None
-    limit = number(request.args.get("limit", "100"), "limit", 1, 1000)
+    limit = number(request.args.get("limit", "24"), "limit", 1, 1000)
     page = number(request.args.get("page", "1"), "页码", 1, 2**31-1)
     if item_type and item_type not in ITEM_TYPES:
         abort(400, "未知作品类别")
@@ -170,7 +190,8 @@ def list_items():
     pages = max(1, (total + limit - 1) // limit)
     page = min(page, pages)
     rows = db.execute(
-        f"""SELECT * FROM items WHERE {scope} AND (? IS NULL OR item_type=?)
+        f"""SELECT id,title,item_type,version,cover_url,creator,release_year,tags,updated_at,
+                   is_public,owner_id,view_count FROM items WHERE {scope} AND (? IS NULL OR item_type=?)
             ORDER BY {column} DESC,id DESC LIMIT ? OFFSET ?""",
         (owner(), item_type, item_type, limit, (page - 1) * limit),
     )
@@ -179,8 +200,10 @@ def list_items():
 
 @api.get("/items/options")
 def item_options():
+    limit, offset = page_args()
     rows = get_db().execute("""SELECT id,title,owner_id FROM items
-        WHERE deleted_at IS NULL AND (is_public=1 OR owner_id=?) ORDER BY title,id""", (owner(),))
+        WHERE deleted_at IS NULL AND (is_public=1 OR owner_id=?) ORDER BY title,id LIMIT ? OFFSET ?""",
+        (owner(), limit, offset))
     return jsonify(items=list(map(dict, rows)))
 
 
@@ -197,6 +220,21 @@ def create_item():
     return jsonify(item=dict(item)), 201
 
 
+VIEW_LOCK = Lock()
+VIEW_INVALIDATED_AT = {}
+
+
+def invalidate_hot_after_view(config):
+    # Comparing rank thresholds needs a full activity_logs scan, so throttle instead:
+    # the leaderboard may stay stale for up to 30 seconds after a counted view.
+    now = time.monotonic()
+    with VIEW_LOCK:
+        if now - VIEW_INVALIDATED_AT.get(config["DB_PATH"], 0.0) < 30:
+            return
+        VIEW_INVALIDATED_AT[config["DB_PATH"]] = now
+    hot.invalidate(config)
+
+
 @api.get("/items/<int:item_id>")
 def item_details(item_id):
     db = get_db()
@@ -207,14 +245,15 @@ def item_details(item_id):
     counted = False
     if not db.execute(recent_view, viewer).fetchone():
         with transaction(db):
-            item = readable_item(db, item_id)
             # Recheck under the write lock so concurrent requests only count once.
             if not db.execute(recent_view, viewer).fetchone():
-                item = db.execute("UPDATE items SET view_count=view_count+1 WHERE id=? RETURNING *", (item_id,)).fetchone()
+                views = db.execute("UPDATE items SET view_count=view_count+1 WHERE id=? RETURNING view_count",
+                                   (item_id,)).fetchone()[0]
                 audit(db, owner(), "view", item_id)
                 counted = True
     if counted:
-        hot.invalidate(current_app.config)
+        item = {**dict(item), "view_count": views}
+        invalidate_hot_after_view(current_app.config)
     attachment = db.execute("""SELECT f.submission_id,f.filename FROM submission_files f JOIN submissions s
         ON s.id=f.submission_id WHERE s.item_id=? AND s.status='approved'""", (item_id,)).fetchone()
     return jsonify(item=dict(item), attachment=dict(attachment) if attachment else None, **engagement(db, item_id))
@@ -224,25 +263,33 @@ def item_details(item_id):
 @api.delete("/items/<int:item_id>")
 def change_item(item_id):
     require_admin()
-    data = payload()
-    expected = number(data.get("version"), "version")
     deleting = request.method == "DELETE"
+    if deleting:
+        data = request.get_json(silent=True)
+        data = data if isinstance(data, dict) else {}
+        version = data.get("version", request.args.get("version"))
+    else:
+        data = payload()
+        version = data.get("version")
+    if version is None:
+        abort(400, "请提供内容版本号 version：PUT 放在 JSON 里，DELETE 也可用 ?version=N")
+    expected = number(version, "version")
     db = get_db()
     if not deleting:
         values = content(data)
     with transaction(db):
-        current = owned_item(db, item_id)
+        current = any_item(db, item_id)
         if deleting:
             query = """UPDATE items SET deleted_at=unixepoch(),updated_at=unixepoch(),version=version+1
-                       WHERE id=? AND owner_id=? AND version=? RETURNING *"""
-            parameters = (item_id, owner(), expected)
+                       WHERE id=? AND version=? RETURNING *"""
+            parameters = (item_id, expected)
         else:
             details = item_metadata({**dict(current), **data}, existing_cover=current["cover_url"])
             tokens = tokens_for(values[0], " ".join((values[1], *details[:3])), values[2])
             query = """UPDATE items SET title=?,description=?,item_type=?,creator=?,release_year=?,tags=?,
                        cover_url=?,source_url=?,updated_at=unixepoch(),version=version+1
-                       WHERE id=? AND owner_id=? AND version=? RETURNING *"""
-            parameters = (*values, *details, item_id, owner(), expected)
+                       WHERE id=? AND version=? RETURNING *"""
+            parameters = (*values, *details, item_id, expected)
         row = db.execute(query, parameters).fetchone()
         if row is None:
             abort(409, "内容已被修改，请刷新后重试")
@@ -256,7 +303,7 @@ def change_item(item_id):
 def revisions(item_id):
     require_admin()
     db = get_db()
-    owned_item(db, item_id, deleted=True)
+    any_item(db, item_id, deleted=True)
     rows = db.execute("SELECT * FROM item_revisions WHERE item_id=? ORDER BY version DESC", (item_id,))
     return jsonify(revisions=list(map(dict, rows)))
 
@@ -264,8 +311,9 @@ def revisions(item_id):
 @api.get("/collections")
 def collections():
     db = get_db()
+    limit, offset = page_args()
     groups = {row["id"]: {**dict(row), "items": []} for row in db.execute(
-        "SELECT * FROM collections WHERE owner_id=? ORDER BY id", (owner(),)
+        "SELECT * FROM collections WHERE owner_id=? ORDER BY id LIMIT ? OFFSET ?", (owner(), limit, offset)
     )}
     for row in db.execute(
         """SELECT ci.collection_id,i.* FROM collection_items ci JOIN items i ON i.id=ci.item_id
@@ -324,13 +372,15 @@ def membership(collection_id, item_id):
 @api.get("/items/<int:item_id>/links")
 def list_links(item_id):
     db = get_db()
+    limit, offset = page_args()
     item = readable_item(db, item_id)
     relation = field(request.args, "relation_type", 40)
     rows = db.execute(
         """SELECT l.*,dest.title AS to_title FROM links l JOIN items dest ON dest.id=l.to_item_id
            WHERE l.owner_id=? AND l.from_item_id=? AND dest.deleted_at IS NULL
            AND (dest.is_public=1 OR dest.owner_id=?)
-           AND (?='' OR l.relation_type=?) ORDER BY l.id""", (item["owner_id"], item_id, owner(), relation, relation)
+           AND (?='' OR l.relation_type=?) ORDER BY l.id LIMIT ? OFFSET ?""",
+        (item["owner_id"], item_id, owner(), relation, relation, limit, offset)
     )
     return jsonify(links=list(map(dict, rows)))
 
@@ -455,11 +505,12 @@ def item_engagement(item_id):
 
 @api.get("/favorites")
 def favorites():
+    limit, offset = page_args()
     rows = get_db().execute("""
         SELECT items.* FROM favorites JOIN items ON items.id=favorites.item_id
         WHERE favorites.user_id=? AND items.deleted_at IS NULL AND (items.is_public=1 OR items.owner_id=?)
-        ORDER BY favorites.created_at DESC,items.id DESC
-    """, (owner(), owner()))
+        ORDER BY favorites.created_at DESC,items.id DESC LIMIT ? OFFSET ?
+    """, (owner(), owner(), limit, offset))
     return jsonify(items=list(map(dict, rows)))
 
 
@@ -508,10 +559,36 @@ def ask_status():
                    local_model=config.get("OLLAMA_MODEL") or None)
 
 
+ASK_LOCK = Lock()
+ASK_ACTIVE = {"total": 0, "users": set()}
+
+
+@contextmanager
+def ask_slot(user_id):
+    with ASK_LOCK:
+        if user_id in ASK_ACTIVE["users"]:
+            abort(429, "你已有一个提问正在处理，请等它结束后再试")
+        if ASK_ACTIVE["total"] >= 2:
+            abort(429, "问答服务正忙，请稍后再试")
+        ASK_ACTIVE["users"].add(user_id)
+        ASK_ACTIVE["total"] += 1
+    try:
+        yield
+    finally:
+        with ASK_LOCK:
+            ASK_ACTIVE["users"].discard(user_id)
+            ASK_ACTIVE["total"] -= 1
+
+
 @api.post("/ask")
 def ask():
     data = payload()
     question = field(data, "question", 240, 2)
+    with ask_slot(owner()):
+        return answer_question(data, question)
+
+
+def answer_question(data, question):
     db = get_db()
     config = current_app.config
     documents = {}

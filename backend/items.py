@@ -25,12 +25,11 @@ def record_change(db, item, operation, tokens=""):
         (item_id, item["version"], item["title"], item["description"], item["item_type"], operation,
          item["creator"], item["release_year"], item["tags"], item["cover_url"], item["source_url"]),
     )
-    db.execute("DELETE FROM item_fts WHERE rowid=?", (item_id,))
-    if operation != "delete":
-        db.execute(
-            "INSERT INTO item_fts(rowid,title,description,tokens) VALUES(?,?,?,?)",
-            (item_id, item["title"], item["description"], tokens),
-        )
+    # item_fts 由 items 上的触发器同步，这里只写索引载荷。
+    db.execute(
+        "UPDATE items SET search_tokens=? WHERE id=?",
+        ("" if operation == "delete" else tokens, item_id),
+    )
     db.execute(
         "INSERT INTO sync_jobs(item_id,target_version,operation) VALUES(?,?,?)",
         (item_id, item["version"], "delete" if operation == "delete" else "upsert"),

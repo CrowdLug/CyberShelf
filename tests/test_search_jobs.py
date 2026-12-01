@@ -56,15 +56,10 @@ def environment(tmp_path):
 
 
 def add(db, owner_id, title, description=""):
-    item_id = db.execute(
-        "INSERT INTO items(owner_id,title,description,item_type) VALUES(?,?,?,'movie')",
-        (owner_id, title, description),
+    return db.execute(
+        "INSERT INTO items(owner_id,title,description,item_type,search_tokens) VALUES(?,?,?,'movie',?)",
+        (owner_id, title, description, search.tokens_for(title, description)),
     ).lastrowid
-    db.execute(
-        "INSERT INTO item_fts(rowid,title,description,tokens) VALUES(?,?,?,?)",
-        (item_id, title, description, search.tokens_for(title, description)),
-    )
-    return item_id
 
 
 def test_search_checks_scope_before_ranking_and_excludes_stale_vectors(environment):

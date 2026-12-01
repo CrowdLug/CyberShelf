@@ -40,6 +40,7 @@ erDiagram
         text item_type
         integer version
         integer is_public
+        text search_tokens "FTS5 索引载荷，由触发器维护"
         integer deleted_at
     }
     COLLECTIONS {
@@ -111,6 +112,7 @@ erDiagram
 - **收藏与分组**　`favorites` 记录用户收藏了哪些作品，`collection_items` 记录某个分组收录了哪些作品。`collection_items` 的 `(owner_id, collection_id)` 复合外键保证记录属于分组所有者，`item_id` 可引用其他用户发布的作品。
 - **作品关联**　`links` 用 `from_item_id` 和 `to_item_id` 引用同一张作品表，两个复合外键都包含 `owner_id`，保证起点和终点属于同一所有者。
 - **投稿审核**　作者必填，审核人和绑定作品在待审时可以为空。每份投稿最多带一个附件。同一作品最多对应一份已批准投稿。
-- **检索与缓存**　SQLite 的 FTS5 虚拟表 `item_fts` 通过 `rowid` 与作品 ID 对齐。Chroma 向量与 Redis 热榜是可重建的数据。
+- **检索与缓存**　SQLite 的 FTS5 虚拟表 `item_fts` 通过 `rowid` 与作品 ID 对齐，索引载荷取自 `items.search_tokens`。Chroma 向量与 Redis 热榜是可重建的数据。
+- **索引脚本**　[search_index.sql](../backend/db/search_index.sql) 里还有五条触发器（FTS 同步、时间戳单调）与两个巡检视图 `v_item_public`、`v_anomaly`，它们不属于实体关系，但决定了索引与数据的对齐方式。
 
 [建表 SQL](../backend/db/schema.sql) · [数据库迁移](../backend/database.py) · [早期八表 SVG](er-diagram.svg)

@@ -9,6 +9,7 @@ from werkzeug.security import generate_password_hash
 from backend.config import ROOT, settings
 from backend.database import contextmanager_connection, initialize, transaction
 from backend.items import insert_item
+from scripts.enrich_demo import catalog_details
 
 
 def legacy_rows(path):
@@ -22,6 +23,7 @@ def seed(config, username, password=None, legacy=None, write_credentials=False):
     database = config["DB_PATH"]
     initialize(database)
     groups = defaultdict(list)
+    details = catalog_details()
     generated = None
     with contextmanager_connection(database) as db, transaction(db):
         account = db.execute("SELECT id,is_admin FROM users WHERE username=?", (username,)).fetchone()
@@ -42,14 +44,15 @@ def seed(config, username, password=None, legacy=None, write_credentials=False):
             for item_id, title, description, category in legacy_rows(legacy):
                 explicit_id = item_id if not db.execute("SELECT 1 FROM items WHERE id=?", (item_id,)).fetchone() else None
                 existing[title] = insert_item(db, owner, title, description, categories.get(category, "other"),
-                                              item_id=explicit_id)
+                                              item_id=explicit_id, details=(*details.get(title, ("", "", "")), "", ""))
 
         for line in (ROOT / "datasets" / "works.txt").read_text(encoding="utf-8").splitlines():
             if not line or line.startswith("#"):
                 continue
             topic, kind, title, description = line.split("|")
             if title not in existing:
-                existing[title] = insert_item(db, owner, title, description, kind)
+                existing[title] = insert_item(db, owner, title, description, kind,
+                                              details=(*details.get(title, ("", "", "")), "", ""))
             if existing[title]["deleted_at"] is None:
                 groups[topic].append(existing[title]["id"])
 

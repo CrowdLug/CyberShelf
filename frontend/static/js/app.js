@@ -46,7 +46,17 @@ function showToast(message, error = false) {
     toastTimer = setTimeout(() => { view.hidden = true; }, 4000);
 }
 
-async function api(pathname, method = "GET", body) {
+async function refreshCsrf() {
+    try {
+        const response = await fetch("/api/me", { credentials: "same-origin", headers: { Accept: "application/json" } });
+        csrf = (await response.json()).csrf || "";
+        return Boolean(csrf);
+    } catch {
+        return false;
+    }
+}
+
+async function api(pathname, method = "GET", body, retried = false) {
     const options = { method, credentials: "same-origin", headers: { Accept: "application/json" } };
     if (method !== "GET") options.headers["X-CSRF-Token"] = csrf;
     if (body instanceof FormData) {
@@ -60,6 +70,15 @@ async function api(pathname, method = "GET", body) {
     if (!response.ok) {
         const error = new Error(data.error || `请求失败（HTTP ${response.status}）`);
         error.status = response.status;
+        if (response.status === 403 && !retried && method !== "GET" && error.message.includes("令牌")) {
+            if (await refreshCsrf()) {
+                try {
+                    return await api(pathname, method, body, true);
+                } catch {
+                    throw error;
+                }
+            }
+        }
         throw error;
     }
     if ("csrf" in data) csrf = data.csrf || "";
@@ -237,7 +256,8 @@ async function renderGraph() {
     await drawGraph(result.paths, start);
 }
 
-const strategies = { none: "无显式索引", forward: "前向复合索引", cover: "覆盖索引", covering: "覆盖索引" };
+const strategies = { none: "无显式索引", scan: "无显式索引", forward: "前向复合索引", cover: "覆盖索引", covering: "覆盖索引",
+    production_baseline: "保留唯一约束及其他索引", production_cover: "增加 idx_links_cover" };
 
 async function drawPerf(results) {
     const plot = document.querySelector("#performance-plot");
@@ -280,19 +300,24 @@ function retrievalTable(retrieval) {
     return `${retrieval.model ? `<p class="print">评测模型 ${esc(retrieval.model)}</p>` : ""}<div class="table-wrap"><table><thead><tr><th>检索方式</th><th>Recall@5</th><th>MRR@5</th><th>中位延迟（ms）</th><th>P95（ms）</th></tr></thead><tbody>${body}</tbody></table></div>`;
 }
 
-async function renderPerformance() {
-    const { results, retrieval } = await api("/api/performance");
-    const rows = (results || []).map(row => {
+function graphResultTable(results) {
+    const rows = results.map(row => {
         const plan = Array.isArray(row.plan) ? row.plan.map(line => Array.isArray(line) ? line.join(" ") : typeof line === "object" ? JSON.stringify(line) : line).join("\n") : row.plan;
         return `<tr><td>${esc(row.dataset)}<br><small class="source">${Number(row.nodes || 0).toLocaleString()} 节点 · ${Number(row.edges || 0).toLocaleString()} 边</small></td>
             <td>${esc(strategies[row.strategy] || row.strategy)}</td><td>${formatNumber(row.median_ms, 3)}</td><td>${formatNumber(row.p95_ms, 3)}</td>
             <td><details><summary>执行计划</summary><pre>${esc(plan)}</pre>${row.sql ? `<pre>${esc(row.sql)}</pre>` : ""}</details></td></tr>`;
     }).join("");
+    return `<div class="table-wrap"><table><thead><tr><th>数据集</th><th>索引方案</th><th>中位延迟（ms）</th><th>P95（ms）</th><th>SQL 与计划</th></tr></thead><tbody>${rows}</tbody></table></div>`;
+}
+
+async function renderPerformance() {
+    const { results = [], production = [], retrieval } = await api("/api/performance");
+    const chart = '<div class="chart" id="performance-plot" role="img" aria-label="不同索引的查询延迟柱状图" hidden></div>';
     main.innerHTML = heading("数据库性能中心", "查看独立实验库里的索引对照、SQL 执行计划和检索评测结果。")
-        + `<div class="stack">${panel("递归查询索引对照", rows ? '<div class="chart" id="performance-plot" role="img" aria-label="不同索引的查询延迟柱状图" hidden></div>'
-        + `<div class="table-wrap"><table><thead><tr><th>数据集</th><th>索引方案</th><th>中位延迟（ms）</th><th>P95（ms）</th><th>SQL 与计划</th></tr></thead><tbody>${rows}</tbody></table></div>`
-        : empty("当前还没有保存索引性能实验结果。"))}${panel("检索质量", retrievalTable(retrieval))}</div>`;
-    if (rows) await drawPerf(results);
+        + `<div class="stack">${production.length ? panel("正式表结构下的覆盖索引对照", graphResultTable(production)) : ""}
+        ${panel("递归查询索引对照", results.length ? chart + graphResultTable(results) : empty("当前还没有保存索引性能实验结果。"))}
+        ${panel("检索质量", retrievalTable(retrieval))}</div>`;
+    if (results.length) await drawPerf(results);
 }
 
 function statusPill(value) {
@@ -364,8 +389,13 @@ function renderAuth() {
         <label>用户名<input name="username" required minlength="3" maxlength="40" autocomplete="username"></label>
         <label>密码<input name="password" type="password" required minlength="8" maxlength="128" autocomplete="${action === "login" ? "current-password" : "new-password"}"></label>
         <div>${submit(action === "login" ? "登录" : "创建账号")}</div></form>`;
-    main.innerHTML = `<div class="auth-shell">${heading("账户", "登录后即可浏览馆藏、收藏作品和发表看法。")}
-        <div class="auth-grid">${panel("登录", form("login"))}${panel("注册", '<p class="print">用户名 3–40 个字符，密码 8–128 个字符。</p>' + form("register"))}</div></div>`;
+    const register = queryParams.get("mode") === "register";
+    const destination = encodeURIComponent(safeNext(queryParams.get("next")));
+    main.innerHTML = `<div class="auth-spread"><div class="auth-art" aria-hidden="true"></div>
+        <section class="auth-form"><h1>${register ? "创建账号" : "欢迎回来"}</h1>
+        <p>${register ? "用户名 3–40 个字符，密码 8–128 个字符。" : "登录你的灵感橱窗。"}</p>
+        ${form(register ? "register" : "login")}
+        <a class="auth-switch" href="/auth?mode=${register ? "login" : "register"}&amp;next=${destination}">${register ? "已有账号？去登录" : "还没有账号？去注册"} →</a></section></div>`;
 }
 
 const renderPages = {
@@ -392,6 +422,8 @@ async function renderPage() {
         main.innerHTML = heading(title) + `<p class="notice notice-error" role="alert">${esc(error.message)}</p>`;
     } finally {
         main.setAttribute("aria-busy", "false");
+        main.querySelector(".page-heading")?.setAttribute("aria-live", "polite");
+        main.focus();
     }
 }
 

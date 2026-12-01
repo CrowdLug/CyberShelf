@@ -1,3 +1,8 @@
+-- CyberShelf 业务关系表（唯一权威建表脚本）
+-- 本文件同时是新库的建表依据和旧库迁移后的目标形态：两者必须完全一致，
+-- 一致性由 scripts/check_database.py --schema-diff 保证。
+-- 全文索引、触发器和视图见 search_index.sql。
+
 CREATE TABLE IF NOT EXISTS users (
     id INTEGER PRIMARY KEY,
     username TEXT NOT NULL COLLATE NOCASE UNIQUE CHECK(length(username) BETWEEN 3 AND 40),
@@ -17,6 +22,13 @@ CREATE TABLE IF NOT EXISTS items (
     created_at INTEGER NOT NULL DEFAULT (unixepoch()),
     updated_at INTEGER NOT NULL DEFAULT (unixepoch()),
     deleted_at INTEGER,
+    creator TEXT NOT NULL DEFAULT '',
+    release_year TEXT NOT NULL DEFAULT '',
+    tags TEXT NOT NULL DEFAULT '',
+    cover_url TEXT NOT NULL DEFAULT '',
+    source_url TEXT NOT NULL DEFAULT '',
+    is_public INTEGER NOT NULL DEFAULT 0 CHECK(is_public IN (0,1)),
+    search_tokens TEXT NOT NULL DEFAULT '',
     UNIQUE(owner_id, id)
 );
 
@@ -29,14 +41,14 @@ CREATE TABLE IF NOT EXISTS collections (
     UNIQUE(owner_id, name)
 );
 
+-- 分组归读者所有，被收录的作品可以属于任意维护者，因此这里只约束分组归属。
 CREATE TABLE IF NOT EXISTS collection_items (
     owner_id INTEGER NOT NULL,
     collection_id INTEGER NOT NULL,
-    item_id INTEGER NOT NULL,
+    item_id INTEGER NOT NULL REFERENCES items(id),
     added_at INTEGER NOT NULL DEFAULT (unixepoch()),
     PRIMARY KEY(collection_id, item_id),
-    FOREIGN KEY(owner_id, collection_id) REFERENCES collections(owner_id, id) ON DELETE CASCADE,
-    FOREIGN KEY(owner_id, item_id) REFERENCES items(owner_id, id)
+    FOREIGN KEY(owner_id, collection_id) REFERENCES collections(owner_id, id) ON DELETE CASCADE
 );
 
 CREATE TABLE IF NOT EXISTS links (
@@ -62,6 +74,11 @@ CREATE TABLE IF NOT EXISTS item_revisions (
     item_type TEXT NOT NULL,
     operation TEXT NOT NULL CHECK(operation IN ('create','update','delete')),
     created_at INTEGER NOT NULL DEFAULT (unixepoch()),
+    creator TEXT NOT NULL DEFAULT '',
+    release_year TEXT NOT NULL DEFAULT '',
+    tags TEXT NOT NULL DEFAULT '',
+    cover_url TEXT NOT NULL DEFAULT '',
+    source_url TEXT NOT NULL DEFAULT '',
     UNIQUE(item_id, version)
 );
 
@@ -91,10 +108,6 @@ CREATE TABLE IF NOT EXISTS activity_logs (
     created_at INTEGER NOT NULL DEFAULT (unixepoch())
 );
 
-CREATE VIRTUAL TABLE IF NOT EXISTS item_fts USING fts5(
-    title UNINDEXED, description UNINDEXED, tokens, tokenize='unicode61'
-);
-
 CREATE TABLE IF NOT EXISTS favorites (
     user_id INTEGER NOT NULL REFERENCES users(id),
     item_id INTEGER NOT NULL REFERENCES items(id),
@@ -110,25 +123,21 @@ CREATE TABLE IF NOT EXISTS comments (
     created_at INTEGER NOT NULL DEFAULT (unixepoch())
 );
 
-CREATE INDEX IF NOT EXISTS idx_favorites_item ON favorites(item_id,created_at);
-CREATE INDEX IF NOT EXISTS idx_comments_item ON comments(item_id,created_at DESC);
-CREATE INDEX IF NOT EXISTS idx_view_recent ON activity_logs(item_id,user_id,created_at DESC) WHERE action='view';
-
 CREATE TABLE IF NOT EXISTS submissions (
     id INTEGER PRIMARY KEY,
     author_id INTEGER NOT NULL REFERENCES users(id),
-    title TEXT NOT NULL, description TEXT NOT NULL, item_type TEXT NOT NULL,
+    title TEXT NOT NULL, description TEXT NOT NULL,
+    item_type TEXT NOT NULL CHECK(item_type IN ('movie','book','music','article','game','other')),
     creator TEXT NOT NULL, release_year TEXT NOT NULL, tags TEXT NOT NULL,
     cover_url TEXT NOT NULL DEFAULT '', source_url TEXT NOT NULL DEFAULT '',
     cover_image BLOB,
     status TEXT NOT NULL DEFAULT 'pending' CHECK(status IN ('pending','approved','returned')),
     note TEXT NOT NULL DEFAULT '', reviewer_id INTEGER REFERENCES users(id),
-    item_id INTEGER UNIQUE REFERENCES items(id), round INTEGER NOT NULL DEFAULT 1,
+    item_id INTEGER UNIQUE REFERENCES items(id),
+    round INTEGER NOT NULL DEFAULT 1 CHECK(typeof(round)='integer' AND round >= 1),
     updated_at INTEGER NOT NULL DEFAULT (unixepoch()),
     CHECK ((status='approved') = (item_id IS NOT NULL))
 );
-CREATE INDEX IF NOT EXISTS idx_submissions_queue ON submissions(status,updated_at DESC,id DESC);
-CREATE INDEX IF NOT EXISTS idx_submissions_author ON submissions(author_id,updated_at DESC,id DESC);
 
 CREATE TABLE IF NOT EXISTS submission_files (
     submission_id INTEGER PRIMARY KEY REFERENCES submissions(id) ON DELETE CASCADE,

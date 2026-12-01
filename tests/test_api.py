@@ -172,7 +172,7 @@ def test_versions_optimistic_lock_fts_and_atomic_rollback(system):
     with contextmanager_connection(path) as db:
         assert db.execute("SELECT title,version FROM items").fetchone()[:] == ("太阳系", 2)
         assert db.execute("SELECT count(*) FROM item_revisions").fetchone()[0] == 2
-        assert db.execute("SELECT title FROM item_fts").fetchone()[0] == "太阳系"
+        assert db.execute("SELECT i.title FROM item_fts JOIN items i ON i.id=item_fts.rowid").fetchone()[0] == "太阳系"
         assert db.execute("SELECT count(*) FROM sync_jobs").fetchone()[0] == 2
         db.execute("DROP TRIGGER force_error")
     assert client.delete(uri, headers=headers, json={"version": 2}).status_code == 200
