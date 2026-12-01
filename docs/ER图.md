@@ -1,0 +1,116 @@
+# CyberShelf 数据库 E-R 图
+
+下图对应应用初始化并完成迁移后的 SQLite 结构，涵盖 12 张关系表。实体框列出主键、外键和主要业务字段。
+
+```mermaid
+erDiagram
+    direction LR
+
+    USERS ||..o{ ITEMS : owns
+    USERS ||..o{ COLLECTIONS : owns
+    USERS ||..o{ LINKS : maintains
+    USERS ||..o{ ACTIVITY_LOGS : performs
+    USERS ||--o{ FAVORITES : saves
+    USERS ||..o{ COMMENTS : writes
+    USERS ||..o{ SUBMISSIONS : submits
+    USERS |o..o{ SUBMISSIONS : reviews
+
+    COLLECTIONS ||--o{ COLLECTION_ITEMS : contains
+    ITEMS ||--o{ COLLECTION_ITEMS : appears_in
+    ITEMS ||..o{ LINKS : source
+    ITEMS ||..o{ LINKS : destination
+    ITEMS ||..o{ ITEM_REVISIONS : has_versions
+    ITEMS ||..o{ SYNC_JOBS : schedules
+    ITEMS |o..o{ ACTIVITY_LOGS : relates_to
+    ITEMS ||--o{ FAVORITES : receives
+    ITEMS ||..o{ COMMENTS : receives
+    SUBMISSIONS |o..o| ITEMS : publishes
+    SUBMISSIONS ||--o| SUBMISSION_FILES : attaches
+
+    USERS {
+        integer id PK
+        text username UK
+        text password_hash
+        integer is_admin
+    }
+    ITEMS {
+        integer id PK
+        integer owner_id FK
+        text title
+        text item_type
+        integer version
+        integer is_public
+        integer deleted_at
+    }
+    COLLECTIONS {
+        integer id PK
+        integer owner_id FK
+        text name
+    }
+    COLLECTION_ITEMS {
+        integer collection_id PK, FK
+        integer item_id PK, FK
+        integer owner_id FK
+        integer added_at
+    }
+    LINKS {
+        integer id PK
+        integer owner_id FK
+        integer from_item_id FK
+        integer to_item_id FK
+        text relation_type
+    }
+    ITEM_REVISIONS {
+        integer id PK
+        integer item_id FK
+        integer version
+        text operation
+    }
+    SYNC_JOBS {
+        integer id PK
+        integer item_id FK
+        integer target_version
+        text operation
+        text status
+    }
+    ACTIVITY_LOGS {
+        integer id PK
+        integer user_id FK
+        integer item_id FK "可空"
+        text action
+        integer created_at
+    }
+    FAVORITES {
+        integer user_id PK, FK
+        integer item_id PK, FK
+        integer created_at
+    }
+    COMMENTS {
+        integer id PK
+        integer item_id FK
+        integer user_id FK
+        text body
+        integer created_at
+    }
+    SUBMISSIONS {
+        integer id PK
+        integer author_id FK
+        integer reviewer_id FK "可空"
+        integer item_id FK, UK "批准后绑定作品"
+        text status
+        integer round
+    }
+    SUBMISSION_FILES {
+        integer submission_id PK, FK
+        text filename
+        text mime
+        blob content
+    }
+```
+
+- **收藏与分组**　`favorites` 记录用户收藏了哪些作品，`collection_items` 记录某个分组收录了哪些作品。`collection_items` 的 `(owner_id, collection_id)` 复合外键保证记录属于分组所有者，`item_id` 可引用其他用户发布的作品。
+- **作品关联**　`links` 用 `from_item_id` 和 `to_item_id` 引用同一张作品表，两个复合外键都包含 `owner_id`，保证起点和终点属于同一所有者。
+- **投稿审核**　作者必填，审核人和绑定作品在待审时可以为空。每份投稿最多带一个附件。同一作品最多对应一份已批准投稿。
+- **检索与缓存**　SQLite 的 FTS5 虚拟表 `item_fts` 通过 `rowid` 与作品 ID 对齐。Chroma 向量与 Redis 热榜是可重建的数据。
+
+[建表 SQL](../backend/db/schema.sql) · [数据库迁移](../backend/database.py) · [早期八表 SVG](er-diagram.svg)

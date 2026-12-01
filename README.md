@@ -100,6 +100,7 @@ SQLite 保存作品、权限、互动和索引任务，FTS5 负责关键词检�
 .\.venv\Scripts\python.exe -m scripts.check_database
 ```
 
+- [数据库 E-R 图（当前 12 张关系表）](docs/ER图.md)
 - [数据库设计与实施报告](docs/数据库设计与实施报告.md)
 - [使用与验收指南](docs/使用与验收指南.md)
 - [实验说明](docs/实验说明.md)
