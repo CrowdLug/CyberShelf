@@ -1,8 +1,11 @@
+# torch 的 CPU 轮子只从 PyTorch 源取，其余依赖走默认源。
 --extra-index-url https://download.pytorch.org/whl/cpu
 Flask==3.1.3
-Flask-SQLAlchemy==3.1.1
+# SQLAlchemy 只被 scripts/check_database.py 用于反射统计行数。
 SQLAlchemy==2.1.8
 Werkzeug==3.1.9
+# chromadb 不是运行期依赖：backend/vector.py 走 Chroma 的 HTTP API；
+# 这里安装它是因为 start.ps1 需要用它的 chroma.exe 启动本地服务。
 chromadb==1.5.9
 httpx==0.28.1
 sentence-transformers==6.3.0
@@ -12,6 +15,4 @@ jieba==0.42.1
 python-dotenv==1.2.4
 waitress==3.0.2
 pytest==9.2.0
-alembic==1.20.1
-
 pillow==13.0.0
