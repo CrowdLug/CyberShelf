@@ -1,0 +1,14 @@
+.venv/
+venv/
+.env
+.env.*
+!.env.example
+__pycache__/
+.pytest_cache/
+.playwright-cli/
+/models/
+work/
+data/*
+!data/experiments/
+data/experiments/*
+!data/experiments/*.json

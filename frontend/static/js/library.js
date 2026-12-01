@@ -1,0 +1,276 @@
+function cover(item, eager = false) {
+    const type = Object.hasOwn(types, item.item_type) ? item.item_type : "other";
+    const local = /^\/(?:api\/submissions\/\d+\/cover|static\/images\/originals\/work-\d+\.webp)$/.test(item.cover_url || "");
+    const url = local || /^https:\/\//i.test(item.cover_url || "") ? item.cover_url : "";
+    return `<span class="cover-art cover-${type}">
+        ${url ? `<img src="${esc(url)}" alt="" ${eager ? "" : 'loading="lazy"'} referrerpolicy="no-referrer" data-cover>` : ""}
+        <span class="cover-caption">${esc(types[type])}</span></span>`;
+}
+
+function mediaCard(item) {
+    const byline = [item.creator, item.release_year].filter(Boolean).join(" · ");
+    return `<a class="media-card" href="/items/${Number(item.id)}">${cover(item)}
+        <span class="card-body"><strong>${esc(item.title)}</strong>${byline ? `<small>${esc(byline)}</small>` : ""}</span></a>`;
+}
+
+function gallery(items, message) {
+    return items.length ? `<div class="gallery">${items.map(mediaCard).join("")}</div>` : empty(message);
+}
+
+async function libraryHome() {
+    const hero = `<section class="hero"><h1>好作品，慢慢发现</h1>
+        <p>电影、书、音乐和更多。找到你的下一部心头好。</p>
+        ${user ? `<form class="hero-search" method="get" action="/search">
+        <input name="q" aria-label="搜索作品" placeholder="试试：找点烧脑的科幻作品" required maxlength="240">${submit("搜索")}</form>`
+            : '<div class="hero-actions"><a class="hero-button" href="/auth">登录或注册 →</a></div>'}</section>`;
+    main.innerHTML = hero;
+    if (!user) return;
+    main.insertAdjacentHTML("beforeend", '<div id="home-recent"><p class="loading">正在加载作品…</p></div><div id="home-trending" class="subsection"></div>');
+    const recent = document.querySelector("#home-recent");
+    const trendingSection = document.querySelector("#home-trending");
+    const loadRecent = api("/api/items?sort=created&limit=6").then(({ items, categories }) => {
+        recent.innerHTML = `<nav class="category-bar" aria-label="作品分类">${Object.keys(types).filter(type => categories[type]).map(type => `<a href="/items?type=${encodeURIComponent(type)}">${esc(types[type])}</a>`).join("")}</nav>`
+            + '<header class="section-head"><h2>最近加入</h2><a href="/items">浏览全部 →</a></header>'
+            + gallery(items, "馆藏还没有作品。");
+    }).catch(error => { recent.innerHTML = empty(esc(error.message)); });
+
+    const loadTrending = api("/api/hot").then(({ items: hotItems }) => {
+        const trending = hotItems.slice(0, 6).map(row => `<li><span class="rank-number">${Number(row.rank)}</span>
+            <div class="record-body">${itemLink(row)} <small>${esc(types[row.item_type])}</small></div>
+            <span class="print">${Number(row.heat)} 热度</span></li>`).join("");
+        trendingSection.innerHTML = panel("现在热门", trending ? `<ol class="ranked">${trending}</ol>` : empty("还没有热门作品。"));
+    }).catch(error => { trendingSection.innerHTML = panel("现在热门", empty(esc(error.message))); });
+    await Promise.all([loadRecent, loadTrending]);
+}
+
+async function libraryItems() {
+    const filter = queryParams.get("type") || "";
+    const params = new URLSearchParams({ type: filter, limit: "12", sort: "created", page: queryParams.get("page") || "1" });
+    const { items, page, pages, total } = await api(`/api/items?${params}`);
+    const pageLink = (to, label) => {
+        const target = new URLSearchParams({page: String(to)});
+        if (filter) target.set("type", filter);
+        return `<a href="/items?${esc(target)}">${label}</a>`;
+    };
+    main.innerHTML = heading("馆藏", "按类别浏览，打开作品可以收藏、评论和查看更多资料。")
+        + `<form class="toolbar" method="get" action="/items"><label>类别<select name="type">${options(types, filter, "全部作品")}</select></label>${submit("筛选")}</form>`
+        + `<p class="print">共 ${Number(total)} 部作品</p><div class="subsection">${gallery(items, "这一类别暂时没有作品。")}</div>`
+        + (pages > 1 ? `<nav class="search-tabs" aria-label="馆藏分页">${page > 1 ? pageLink(page-1,"上一页") : ""}
+            <span>第 ${page} / ${pages} 页</span> ${page < pages ? pageLink(page+1,"下一页") : ""}</nav>` : "");
+    if (user.is_admin) {
+        const [{ collections }, {items: choices}] = await Promise.all([api("/api/collections"), api("/api/items/options")]);
+        main.innerHTML += `<div class="subsection split">${panel("发布作品", editor())}${collectionsPanel(collections, choices)}</div>`;
+    }
+}
+
+async function libraryDetail() {
+    const data = await api(`/api/items/${itemId}`);
+    const { item } = data;
+    const editable = user.is_admin && item.owner_id === user.id;
+    const byline = [types[item.item_type], item.creator, item.release_year].filter(Boolean).map(esc).join(" · ");
+    const tags = (item.tags || "").split(/[、，,]/).map(tag => tag.trim()).filter(Boolean).map(pill).join(" ");
+    main.innerHTML = `<section class="detail-intro">${cover(item, true)}<div>
+        <a href="/items" class="print">← 返回馆藏</a><h1>${esc(item.title)}</h1><p>${byline}</p>
+        ${tags}<div class="subsection" id="engagement-summary" aria-live="polite"></div></div></section>`
+        + `<div class="split"><div class="stack">${panel("关于这部作品", `<p class="content-text">${esc(item.description || "暂未提供简介。")}</p>
+        ${data.attachment ? `<p><a href="/api/submissions/${Number(data.attachment.submission_id)}/file" download>下载作品文件 · ${esc(data.attachment.filename)}</a></p>` : ""}
+        ${/^https:\/\//i.test(item.source_url || "") ? `<a href="${esc(item.source_url)}" rel="noopener noreferrer" target="_blank">作品来源 ↗</a>` : ""}`)}
+        ${panel("评论", `<div id="comments"></div><form class="form-grid subsection" data-form="comment">
+        <label>写下你的想法<textarea name="body" required maxlength="1000"></textarea></label>${submit("发表评论")}</form>`)}</div>
+        <div class="stack">${panel("相关作品", '<div id="detail-related"><p class="loading">正在加载关联作品…</p></div>',
+            `<a href="/graph?start=${itemId}">查看关联 →</a>`)}<div id="edit-details"></div></div></div>`;
+    renderEngagement(data);
+    const relatedView = document.querySelector("#detail-related");
+    api(`/api/items/${itemId}/links`).then(({ links }) => {
+        const related = links.map(link => `<li><div class="record-body">${itemLink({ id: link.to_item_id, title: link.to_title })}
+            <p>${esc(link.reason)}</p></div>${pill(relations[link.relation_type] || link.relation_type)}
+            ${editable ? `<button class="btn-danger-soft" type="button" data-action="delete-link" data-id="${Number(link.id)}">移除</button>` : ""}</li>`).join("");
+        relatedView.innerHTML = related ? `<ul class="record-list">${related}</ul>` : empty("暂时没有关联作品。");
+    }).catch(error => { relatedView.innerHTML = empty(esc(error.message)); });
+    if (!editable) return;
+    const [{ revisions }, { items }] = await Promise.all([api(`/api/items/${itemId}/revisions`), api("/api/items/options")]);
+    document.querySelector("#edit-details").innerHTML = panel("编辑作品", editor(item),
+        `<button type="button" class="btn-danger-soft" data-action="delete-item" data-id="${itemId}" data-version="${Number(item.version)}">下架</button>`)
+        + `<div class="subsection">${panel("编辑记录", `<ul class="path-list">${revisions.map(revision =>
+            `<li><details><summary>第 ${Number(revision.version)} 版 · ${formatDate(revision.created_at)}</summary>
+            <p><strong>${esc(revision.title)}</strong> ${esc(revision.creator)} ${esc(revision.release_year)}</p>
+            <p>${esc(revision.description)}</p></details></li>`).join("")}</ul>`)}</div>`
+        + `<div class="subsection">${panel("添加关联", `<form class="form-grid" data-form="add-link">
+          <label>关联作品<select name="to_item_id" required>${itemOptions(items.filter(row => row.id !== itemId && row.owner_id === user.id))}</select></label>
+          <label>关联方式<select name="relation_type">${options(relations)}</select></label>
+          <label>理由<input name="reason" maxlength="500"></label>${submit("添加")}</form>`)}</div>`;
+}
+
+function renderEngagement(data) {
+    const summary = document.querySelector("#engagement-summary");
+    const comments = document.querySelector("#comments");
+    if (!summary || !comments) return;
+    summary.innerHTML = `${data.rank ? `<span class="heat-chip">热榜第 ${Number(data.rank)} 名 <span>${Number(data.heat)} 热度</span></span>` : ""}
+        <div class="engagement-actions"><button type="button" class="btn-primary" data-action="favorite" data-saved="${Boolean(data.favorited)}">
+        ${data.favorited ? "已收藏 · 取消" : "加入收藏"}</button>
+        <span class="print">${Number(data.favorite_count)} 人收藏 · ${Number(data.comment_count)} 条评论</span></div>`;
+    comments.innerHTML = data.comments.length ? commentList(data) : empty("还没有评论。");
+}
+
+function commentList(data) {
+    return data.comments.map(entry => `<article class="comment">
+        <strong>${esc(entry.username)}</strong> <small class="print">${formatDate(entry.created_at)}</small>
+        <p>${esc(entry.body)}</p>
+        ${entry.can_delete ? `<button class="btn-danger-soft" type="button" data-action="delete-comment" data-id="${Number(entry.id)}">删除评论</button>` : ""}</article>`).join("")
+        + (data.next_before ? `<button type="button" class="btn-secondary" data-action="older-comments" data-before="${Number(data.next_before)}">查看更早的评论</button>` : "");
+}
+
+async function libraryFavorites() {
+    const [{ items }, { collections }] = await Promise.all([api("/api/favorites"), api("/api/collections")]);
+    main.innerHTML = heading("我的收藏", "在作品页面点「加入收藏」，就能在这里找到它。")
+        + gallery(items, "你还没有收藏作品。")
+        + `<div class="subsection">${collectionsPanel(collections, items)}</div>`;
+}
+
+async function librarySearch() {
+    const q = (queryParams.get("q") || "").trim();
+    const selected = queryParams.get("mode");
+    const mode = Object.hasOwn(modes, selected || "") ? selected : "hybrid";
+    const labels = { hybrid:"全部结果", exact:"标题和原文", keyword:"关键词结果", semantic:"相关作品" };
+    const tabLinks = Object.entries(labels).map(([key, label]) => {
+        const target = new URLSearchParams(queryParams);
+        target.set("mode", key);
+        return `<a href="/search?${esc(target)}" ${key === mode ? 'aria-current="page"' : ""}>${label}</a>`;
+    }).join("");
+    main.innerHTML = heading("找作品")
+        + `<div class="search-bar"><form action="/search" method="get">
+        <div class="toolbar"><label class="grow">搜索作品<input name="q" value="${esc(q)}" required maxlength="240" placeholder="例如：一部探讨记忆与身份的科幻电影"></label>${submit("搜索")}</div>
+        <input type="hidden" name="mode" value="${mode}">
+        <details id="search-scope" class="subsection" ${queryParams.get("start") ? "open" : ""}><summary>限定到相关作品</summary>
+        <div class="filters subsection"><input name="start" type="hidden" value="${esc(queryParams.get("start") || "")}">
+        <input name="depth" type="hidden" value="${esc(queryParams.get("depth") || "3")}">
+        <input name="relation_type" type="hidden" value="${esc(queryParams.get("relation_type") || "")}">
+        <p class="loading">正在加载作品选项…</p></div></details>
+        </form></div><nav class="search-tabs" aria-label="搜索结果分类">${tabLinks}</nav>
+        <div id="search-results" aria-live="polite">${q ? '<p class="loading">正在查找作品…</p>' : ""}</div>`;
+    const scope = document.querySelector("#search-scope");
+    const filterBody = scope.querySelector(".filters");
+    async function loadFilters() {
+        try {
+            const { items } = await api("/api/items/options");
+            filterBody.innerHTML = graphFilters(items, queryParams.get("start"), queryParams.get("depth") || "3", queryParams.get("relation_type"));
+        } catch {
+            filterBody.querySelector(".loading").textContent = "作品选项加载失败，可刷新页面后重试。";
+        }
+    }
+    if (scope.open) void loadFilters();
+    else scope.addEventListener("toggle", loadFilters, {once: true});
+    if (!q) return;
+    const params = new URLSearchParams(queryParams);
+    params.set("mode", mode);
+    const resultView = document.querySelector("#search-results");
+    function showResults({ items: matches }, note = "") {
+        const rows = matches.map(item => `<article class="result search-card">
+            <a aria-label="${esc(item.title)}" href="/items/${Number(item.id)}">${cover(item)}</a>
+            <div><h3>${itemLink(item)}</h3><small class="print">${[types[item.item_type], item.creator, item.release_year].filter(Boolean).map(esc).join(" · ")}</small>
+            <p>${esc(item.description || "暂无简介。")}</p></div></article>`).join("");
+        resultView.innerHTML = panel(labels[mode], note + (rows || empty("没找到匹配作品，可以换个说法试试。")));
+    }
+    let finished = false;
+    let keywordResults;
+    const fullResults = api(`/api/search?${params}`);
+    if (mode === "hybrid") {
+        const preview = new URLSearchParams(params);
+        preview.set("mode", "keyword");
+        api(`/api/search?${preview}`).then(result => {
+            keywordResults = result;
+            if (!finished && result.items.length) {
+                showResults(result, '<p class="notice">先显示关键词匹配，正在查找更多相关作品…</p>');
+            }
+        }).catch(() => {});
+    }
+    try {
+        const result = await fullResults;
+        const note = result.effective_mode !== mode ? '<p class="notice">当前展示可用的关键词结果。</p>' : "";
+        showResults(result, note);
+    } catch (error) {
+        if (keywordResults?.items.length) {
+            showResults(keywordResults, '<p class="notice">更多相关作品暂时无法加载，以下是关键词匹配。</p>');
+        } else {
+            resultView.innerHTML = panel(labels[mode], empty(esc(error.message)));
+        }
+    } finally {
+        finished = true;
+    }
+}
+
+async function libraryAsk() {
+    const { available, local_model: localModel } = await api("/api/ask");
+    main.innerHTML = heading("问问馆藏", "不知道看什么？可以问问馆藏里有没有适合你的作品。")
+        + panel("你的问题", `<form class="form-grid" data-form="ask">
+        <label>想了解什么？<textarea name="question" required minlength="2" maxlength="240" placeholder="馆藏里有哪些关于人工智能的作品？"></textarea></label>
+        <small class="print">${localModel ? "默认使用本机 AI，问题和馆藏资料在本机处理。" : "默认显示馆藏摘要。"}</small>
+        ${available ? '<label class="consent"><input type="checkbox" name="consent"> 使用 Gemini 联网回答，发送问题和匹配作品简介</label>' : ""}
+        ${submit("提问")}</form><div class="subsection" id="answer" aria-live="polite"></div>`);
+}
+
+async function showAnswer(values) {
+    const view = document.querySelector("#answer");
+    view.textContent = "正在查找馆藏资料并准备回答…";
+    let result;
+    try {
+        result = await api("/api/ask", "POST", {question:values.question, consent:values.consent === "on"});
+    } catch (error) {
+        view.textContent = "暂时无法获取回答，请重试。";
+        throw error;
+    }
+    const labels = {gemini:"Gemini 回答", ollama:"本机 AI 回答", local:"馆藏摘要"};
+    view.innerHTML = `<p class="print">${labels[result.mode]}</p>
+        ${result.fallback ? '<p class="print">首选回答服务暂不可用，已切换到备用方式。</p>' : ""}
+        <p class="answer-text">${esc(result.answer)}</p>`
+        + (result.sources.length ? `<h3>参考作品</h3><ol>${result.sources.map(item => `<li>${itemLink(item)}</li>`).join("")}</ol>` : "");
+}
+
+
+const reviewNames = {pending:"待审核", returned:"已退回", approved:"已入库"};
+
+function submissionCard(row, reviewing = false) {
+    const art = row.has_image ? {...row,cover_url:`/api/submissions/${Number(row.id)}/cover`} : row;
+    const source = /^https:\/\//i.test(row.source_url) ? `<a href="${esc(row.source_url)}" target="_blank" rel="noopener noreferrer">查看作品来源 ↗</a>` : "";
+    const item = row.status === "approved" && row.item_id ? itemLink({id:row.item_id,title:"查看馆藏作品"}) : "";
+    return `<article class="review-card"><div class="review-data">${cover(art)}<div>
+        <h3>${esc(row.title)}</h3>${pill(reviewNames[row.status])}
+        <p>${[types[row.item_type],row.creator,row.release_year,row.tags].filter(Boolean).map(esc).join(" · ")}</p>
+        <p class="content-text">${esc(row.description)}</p>${source}
+        ${row.filename ? `<p><a href="/api/submissions/${Number(row.id)}/file" download>下载作品文件 · ${esc(row.filename)}</a></p>` : ""}
+        <p class="print">${esc(row.author)} · 第 ${Number(row.round)} 次提交 · ${formatDate(row.updated_at)}</p>
+        ${row.note ? `<p>审核意见：${esc(row.note)}</p>` : ""}${item}</div></div>
+        ${!reviewing && row.status === "returned" ? `<details><summary>修改并重新提交</summary>${editor(row,true)}</details>` : ""}
+        ${reviewing && row.status === "pending" ? `<form class="form-grid subsection" data-form="review-work" data-id="${Number(row.id)}" data-round="${Number(row.round)}">
+            <label>审核意见（退回时必填）<textarea name="note" maxlength="500"></textarea></label>
+            <div class="actions"><button type="submit" class="btn-primary" value="approve">批准入库</button>
+            <button type="submit" class="btn-secondary" value="return">退回修改</button></div></form>` : ""}</article>`;
+}
+
+async function submissionPage() {
+    const data = await api("/api/submissions");
+    main.innerHTML = heading("作品投稿","填写作品资料并提交。管理员审核通过后，作品就会出现在馆藏里。")
+        + `<div class="split"><div>${panel("提交作品",editor({},true))}</div>
+        <div>${panel("我的投稿", data.submissions.map(row=>submissionCard(row)).join("") || empty("你还没有提交过作品。"))}</div></div>`;
+}
+
+function adminOverview(stats, submissions, selected, catalog) {
+    const labels = {users:"注册账号",admins:"管理员",published:"公开在架",private:"私人作品",removed:"已下架",
+        favorites:"收藏记录",comments:"评论",links:"作品关联",pending_reviews:"待审核",approved:"已批准",returned:"已退回"};
+    const adminLink = (values, label, active=false) => {
+        const params = new URLSearchParams(queryParams);
+        for (const [key,value] of Object.entries(values)) params.set(key,value);
+        return `<a href="/admin?${esc(params)}" ${active ? 'aria-current="page"' : ""}>${label}</a>`;
+    };
+    const tabs = Object.entries(reviewNames).map(([key,label])=>adminLink({review:key},label,key===selected)).join("");
+    const records = catalog.items.map(row=>`<tr><td><details><summary>${esc(row.title)}</summary><p>${esc(row.description)}</p></details></td>
+        <td>${esc(types[row.item_type])}</td><td>${esc(row.maintainer)}</td><td>${row.deleted_at ? "已下架" : row.is_public ? "公开" : "私人"}</td></tr>`).join("");
+    return panel("全库概览", `<div class="tile-grid">${Object.entries(labels).map(([k,v])=>metric(v,stats[k])).join("")}</div>`)
+        + panel("投稿审核", `<nav class="search-tabs" aria-label="审核状态">${tabs}</nav>` +
+            (submissions.map(row=>submissionCard(row,true)).join("") || empty("当前没有这类投稿。")))
+        + panel("全库作品", `<form class="toolbar" method="get" action="/admin"><input type="hidden" name="review" value="${esc(selected)}">
+            <label>按标题查找<input name="q" value="${esc(queryParams.get("q") || "")}" maxlength="200"></label>${submit("查找")}</form>
+            <p>共 ${catalog.total} 部</p>${records ? `<div class="table-wrap"><table><thead><tr><th>作品</th><th>类别</th><th>维护人</th><th>状态</th></tr></thead><tbody>${records}</tbody></table></div>` : empty("没有匹配的作品。")}
+            <nav class="search-tabs">${catalog.page>1 ? adminLink({page:catalog.page-1},"上一页") : ""}第 ${catalog.page} / ${catalog.pages} 页
+            ${catalog.page<catalog.pages ? adminLink({page:catalog.page+1},"下一页") : ""}</nav>`);
+}

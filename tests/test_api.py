@@ -1,0 +1,374 @@
+import sqlite3
+from pathlib import Path
+
+import pytest
+
+from backend.app import create_app
+from backend.database import contextmanager_connection, transaction
+from backend.models import TABLES
+from scripts.backup import copy_database
+
+
+@pytest.fixture
+def system(tmp_path):
+    path = tmp_path / "app.db"
+    app = create_app({"DB_PATH": path, "TESTING": True, "SECRET_KEY": "test",
+                      "REDIS_URL": "redis://127.0.0.1:1/0", "GEMINI_API_KEY": None, "OLLAMA_MODEL": ""})
+    return app, path
+
+
+def account(app, username, admin=True):
+    client = app.test_client()
+    token = client.get("/api/me").json["csrf"]
+    response = client.post("/api/register", json={"username": username, "password": "test-password"},
+                           headers={"X-CSRF-Token": token})
+    assert response.status_code == 201
+    assert response.json["user"]["is_admin"] == 0
+    if admin:
+        with contextmanager_connection(app.config["DB_PATH"]) as db:
+            db.execute("UPDATE users SET is_admin=1 WHERE username=?", (username,))
+    return client, {"X-CSRF-Token": response.json["csrf"]}
+
+
+def add(client, headers, title="月球探险"):
+    result = client.post("/api/items", headers=headers,
+                         json={"title": title, "description": "科幻宇宙航行", "item_type": "movie"})
+    assert result.status_code == 201
+    return result.json["item"]
+
+
+def test_schema_and_api_access(system):
+    app, path = system
+    with contextmanager_connection(path) as db:
+        names = {r[0] for r in db.execute("SELECT name FROM sqlite_master WHERE type='table'")}
+        assert {*TABLES, "item_fts"} <= names
+        assert db.execute("PRAGMA journal_mode").fetchone()[0] == "wal"
+        assert db.execute("PRAGMA foreign_keys").fetchone()[0] == 1
+    guest = app.test_client()
+    assert guest.get("/api/items").status_code == 401
+    assert guest.post("/api/register", json={}).status_code == 403
+    alice, ah = account(app, "alice")
+    bob, bh = account(app, "bobby", admin=False)
+    item = add(alice, ah)
+    path = f"/api/items/{item['id']}"
+    assert bob.get(path).status_code == 200
+    assert bob.post("/api/items", headers=bh, json=item).status_code == 403
+    assert bob.put(path, headers=bh, json={**item, "title": "Forbidden"}).status_code == 403
+    assert bob.delete(path, headers=bh, json={"version":1}).status_code == 403
+    assert bob.get("/api/search?q=宇宙&mode=keyword").json["items"][0]["id"] == item["id"]
+    assert bob.get("/api/admin/status").status_code == 403
+    assert bob.get("/api/performance").status_code == 403
+    assert alice.get(path).json["item"]["view_count"] == 2
+    assert alice.get("/api/hot").json["source"] == "sqlite"
+
+
+def test_admin_overview_skips_remote_checks_and_reuses_recent_snapshot(system, monkeypatch):
+    app, _ = system
+    admin, _ = account(app, "check-admin")
+    reader, _ = account(app, "check-reader", admin=False)
+    calls = []
+
+    def check_services(db, config):
+        calls.append(1)
+        return dict(redis="ok", chroma="ok", consistency=None)
+
+    monkeypatch.setattr("backend.api.check_services", check_services)
+    assert admin.get("/api/admin/status?summary=1").json["sqlite"] == "ok"
+    assert reader.get("/api/admin/checks").status_code == 403
+    assert not calls
+    assert admin.get("/api/admin/checks").json["redis"] == "ok"
+    assert admin.get("/api/admin/checks").json["chroma"] == "ok"
+    assert len(calls) == 1
+    assert admin.get("/api/admin/checks?refresh=1").status_code == 200
+    assert len(calls) == 2
+
+
+def test_social_ranking_and_grounded_answers(system, monkeypatch):
+    app, _ = system
+    admin, ah = account(app, "editor")
+    user, uh = account(app, "reader", admin=False)
+    first = add(admin, ah)
+    second = add(admin, ah, "深空航行")
+    target = f"/api/items/{second['id']}"
+    initial = user.get(target).json
+    assert user.get(target).json["item"]["view_count"] == 1
+    assert initial["heat"] == 2
+    assert user.get(target + "/engagement?rank_only=1").json == {
+        "rank": initial["rank"], "heat": initial["heat"],
+    }
+    for _i in range(2):
+        saved = user.put(target+"/favorite", headers=uh).json
+        assert saved["favorite_count"] == 1 and saved["heat"] == 6
+    assert user.get("/api/favorites").json["items"][0]["id"] == second["id"]
+    assert not admin.get("/api/favorites").json["items"]
+    for text in ("我喜欢这部。", "值得再看。"):
+        posted = user.post(target+"/comments", headers=uh, json={"body":text})
+        assert posted.status_code == 201 and posted.json["heat"] == 9
+    assert user.get("/api/hot").json["items"][0]["id"] == second["id"] != first["id"]
+    assert user.delete(target+"/favorite", headers=uh).json["heat"] == 5
+    question = {"question":"深空航行"}
+    assert user.post("/api/ask", headers=uh, json=question).json["mode"] == "local"
+    app.config["GEMINI_API_KEY"] = "fake-for-test"
+    monkeypatch.setattr("backend.api.generate_answer", lambda query, items, key: f"{items[0]['title']} [1]")
+    assert user.post("/api/ask", headers=uh, json=question).json["mode"] == "local"
+    assert user.post("/api/ask", headers=uh, json={**question,"consent":True}).json["mode"] == "gemini"
+    assert not user.get("/api/ask").json.get("key")
+
+
+def test_answer_provider_fallback_keeps_catalog_sources(system, monkeypatch):
+    import httpx
+
+    app, _ = system
+    admin, ah = account(app, "catalog-admin")
+    reader, rh = account(app, "catalog-reader", admin=False)
+    item = add(admin, ah, "深空探测")
+    add(admin, ah, "深空探测续集")
+    app.config.update(OLLAMA_MODEL="qwen3:1.7b", GEMINI_API_KEY="mock-key")
+
+    def offline(*_args):
+        raise httpx.ConnectError("unavailable")
+
+    monkeypatch.setattr("backend.api.generate_answer", offline)
+    monkeypatch.setattr("backend.api.generate_local_answer", lambda question, sources, config: "推荐《深空探测》[1]。")
+    response = reader.post("/api/ask", headers=rh, json={"question": "深空探测"})
+    assert response.json["mode"] == "ollama"
+    assert not response.json["fallback"]
+    quoted = reader.post("/api/ask", headers=rh, json={"question": "《深空探测》有何看点？"})
+    assert [source["id"] for source in quoted.json["sources"]] == [item["id"]]
+
+    response = reader.post("/api/ask", headers=rh, json={"question": "深空探测", "consent": True})
+    assert response.json["mode"] == "ollama" and response.json["fallback"]
+
+    monkeypatch.setattr("backend.api.generate_local_answer", offline)
+    response = reader.post("/api/ask", headers=rh, json={"question": "深空探测"})
+    assert response.json["mode"] == "local" and response.json["fallback"]
+
+    response = reader.post("/api/ask", headers=rh, json={"question": "AbracadabraUnavailable"})
+    assert response.json["sources"] == [] and not response.json.get("fallback")
+
+
+def test_local_answer_discards_unsupported_quotes():
+    from backend.answers import render_evidence
+
+    items = [{"title": "攻壳机动队", "description": "探讨意识和身体关系的科幻动画"}]
+    mismatch = '{"matches":[{"source":1,"quote":"主角叫阿三"},{"source":2,"quote":"科幻动画"}]}'
+    assert "资料不足" in render_evidence(mismatch, items)
+    match = '{"matches":[{"source":1,"quote":"《攻壳机动队》：探讨意识和身体关系"}]}'
+    assert render_evidence(match, items) == "《攻壳机动队》 [1]\n探讨意识和身体关系"
+
+
+def test_versions_optimistic_lock_fts_and_atomic_rollback(system):
+    app, path = system
+    client, headers = account(app, "alice")
+    row = add(client, headers)
+    uri = f"/api/items/{row['id']}"
+    assert client.put(uri, headers=headers, json={**row, "title": "太阳系"}).json["item"]["version"] == 2
+    assert client.put(uri, headers=headers, json=row).status_code == 409
+    with contextmanager_connection(path) as db:
+        db.execute("""CREATE TRIGGER force_error BEFORE INSERT ON sync_jobs
+                      BEGIN SELECT RAISE(ABORT,'forced experiment'); END""")
+    revision = {**row, "version": 2, "title": "断线实验"}
+    assert client.put(uri, headers=headers, json=revision).status_code == 409
+    with contextmanager_connection(path) as db:
+        assert db.execute("SELECT title,version FROM items").fetchone()[:] == ("太阳系", 2)
+        assert db.execute("SELECT count(*) FROM item_revisions").fetchone()[0] == 2
+        assert db.execute("SELECT title FROM item_fts").fetchone()[0] == "太阳系"
+        assert db.execute("SELECT count(*) FROM sync_jobs").fetchone()[0] == 2
+        db.execute("DROP TRIGGER force_error")
+    assert client.delete(uri, headers=headers, json={"version": 2}).status_code == 200
+    assert client.get(uri).status_code == 404
+    assert client.get("/api/search?q=太阳系&mode=keyword").json["items"] == []
+    assert [r["operation"] for r in client.get(uri+"/revisions").json["revisions"]] == ["delete", "update", "create"]
+
+
+def test_graph_cycles_parallel_paths_scoped_search_and_foreign_keys(system):
+    app, path = system
+    client, headers = account(app, "alice")
+    another, other_headers = account(app, "bobby")
+    a,b,c,d = [add(client, headers, name)["id"] for name in ("起点", "线索甲", "线索乙", "银河结局")]
+    outsider = add(another, other_headers, "银河私稿")
+    for src, dst in ((a,b),(a,c),(b,c),(b,d),(c,a),(c,d)):
+        assert client.post("/api/links", headers=headers,
+                           json={"from_item_id":src,"to_item_id":dst,"relation_type":"LINK"}).status_code == 201
+    uri = f"/api/items/{a}/graph"
+    assert client.get(uri+"?depth=4").status_code == 400
+    paths = client.get(uri+"?depth=3").json["paths"]
+    assert sum(p["ids"][-1] == d for p in paths) == 3
+    assert all(len(set(p["ids"])) == len(p["ids"]) for p in paths)
+    assert client.get(uri+"?depth=1").json["paths"][-1]["depth"] == 1
+    assert [x["id"] for x in client.get(f"/api/search?q=银河&mode=exact&start={a}&depth=3").json["items"]] == [d]
+    owner = client.get("/api/me").json["user"]["id"]
+    with contextmanager_connection(path) as db:
+        with pytest.raises(sqlite3.IntegrityError):
+            with transaction(db):
+                db.execute("INSERT INTO links(owner_id,from_item_id,to_item_id,relation_type) VALUES(?,?,?,?)",
+                           (owner, a, outsider["id"], "LINK"))
+    assert client.post("/api/links", headers=headers,
+                       json={"from_item_id":a,"to_item_id":a,"relation_type":"LINK"}).status_code == 400
+    assert client.delete(f"/api/items/{c}", headers=headers, json={"version":1}).status_code == 200
+    assert all(c not in p["ids"] for p in client.get(uri).json["paths"])
+
+
+def test_collections_and_snapshot_restore(system, tmp_path):
+    app, source = system
+    client, headers = account(app, "alice")
+    item = add(client, headers)
+    group = client.post("/api/collections", headers=headers, json={"name":"科幻"}).json["collection"]
+    membership = f"/api/collections/{group['id']}/items/{item['id']}"
+    assert client.post(membership, headers=headers).status_code == 200
+    assert client.get("/api/collections").json["collections"][0]["items"][0]["id"] == item["id"]
+    snapshot = copy_database(source, tmp_path / "backup.db")
+    restored = copy_database(snapshot, tmp_path / "restored.db")
+    assert client.delete(membership, headers=headers).status_code == 200
+    with contextmanager_connection(restored) as db:
+        assert db.execute("PRAGMA integrity_check").fetchone()[0] == "ok"
+        assert db.execute("SELECT count(*) FROM collection_items").fetchone()[0] == 1
+    with pytest.raises(FileExistsError):
+        copy_database(source, snapshot)
+
+
+
+def test_readers_group_public_favorites_and_preserve_privacy(system):
+    app, path = system
+    admin, ah = account(app, "editor")
+    reader, rh = account(app, "reader", admin=False)
+    work = add(admin, ah)
+    group = reader.post("/api/collections", headers=rh, json={"name":"想看"}).json["collection"]["id"]
+    uri = f"/api/collections/{group}/items/{work['id']}"
+    reader.put(f"/api/items/{work['id']}/favorite", headers=rh)
+    for _ in range(2):
+        assert reader.post(uri, headers=rh).status_code == 200
+    assert [r["id"] for r in reader.get("/api/collections").json["collections"][0]["items"]] == [work["id"]]
+    assert admin.delete(uri, headers=ah).status_code == 404
+    assert admin.get("/api/collections").json["collections"] == []
+    with contextmanager_connection(path) as db:
+        db.execute("UPDATE items SET is_public=0 WHERE id=?", (work["id"],))
+    assert reader.get("/api/collections").json["collections"][0]["items"] == []
+    assert reader.post(uri, headers=rh).status_code == 404
+    assert reader.get("/api/favorites").json["items"] == []
+    assert admin.get(f"/api/items/{work['id']}/engagement").json["favorite_count"] == 1
+
+
+def test_catalog_paging_search_visibility_and_graph(system):
+    app, path = system
+    editor, eh = account(app, "editor")
+    reader, _ = account(app, "reader", admin=False)
+    first, middle, last = [add(editor, eh, title)["id"] for title in ("起点", "私藏银幕", "银幕终点")]
+    for src, dst in ((first,middle), (middle,last)):
+        assert editor.post("/api/links", headers=eh, json={"from_item_id":src,"to_item_id":dst,
+                                                          "relation_type":"RELATED_TO"}).status_code == 201
+    with contextmanager_connection(path) as db:
+        db.execute("UPDATE items SET is_public=0 WHERE id=?", (middle,))
+        db.execute("UPDATE items SET updated_at=updated_at+100 WHERE id=?", (first,))
+    items = reader.get("/api/items?limit=1&sort=created").json
+    assert items["total"] == 2 and items["pages"] == 2 and items["items"][0]["id"] == last
+    assert reader.get("/api/items?limit=1&sort=created&page=2").json["items"][0]["id"] == first
+    assert reader.get("/api/items?limit=1&sort=updated").json["items"][0]["id"] == first
+    assert items["categories"] == {"movie":2}
+    assert reader.get("/api/items?type=invalid").status_code == 400
+    assert {r["id"] for r in reader.get("/api/items/options").json["items"]} == {first,last}
+    assert not reader.get("/api/search?q=私藏&mode=exact").json["items"]
+    assert editor.get("/api/search?q=私藏&mode=exact").json["items"][0]["id"] == middle
+    assert not reader.get(f"/api/search?q=银幕&mode=exact&start={first}").json["items"]
+    assert not reader.get(f"/api/items/{first}/graph").json["paths"]
+    assert reader.get("/api/hot").json["items"] == []
+
+
+def test_comments_pagination_and_moderation(system):
+    app, path = system
+    editor, eh = account(app, "editor")
+    reader, rh = account(app, "reader", admin=False)
+    other, oh = account(app, "other", admin=False)
+    target = "/api/items/" + str(add(editor, eh)["id"])
+    rid = reader.get("/api/me").json["user"]["id"]
+    with contextmanager_connection(path) as db:
+        db.executemany("INSERT INTO comments(item_id,user_id,body) VALUES(?,?,?)",
+                       [(int(target.split("/")[-1]),rid,str(n)) for n in range(26)])
+    first = reader.get(target+"/engagement").json
+    assert first["comment_count"] == 26 and len(first["comments"]) == 20
+    older = reader.get(target+f"/comments?before={first['next_before']}").json
+    assert len(older["comments"]) == 6 and older["next_before"] is None
+    assert [int(row["body"]) for row in first["comments"]+older["comments"]] == list(reversed(range(26)))
+    url = target + "/comments/" + str(older["comments"][0]["id"])
+    assert other.delete(url, headers=oh).status_code == 404
+    assert reader.delete(url, headers=rh).json["comment_count"] == 25
+    assert editor.delete(target+"/comments/"+str(first["comments"][0]["id"]),headers=eh).json["comment_count"] == 24
+
+
+def test_submission_review_and_image_visibility(system):
+    from io import BytesIO
+    from PIL import Image
+
+    app, db_path = system
+    admin, ah = account(app, "editor")
+    writer, wh = account(app, "writer", admin=False)
+    reader, rh = account(app, "reader", admin=False)
+    body = dict(title="月光速写",description="一份城市素描。",item_type="article",creator="小林")
+    buf = BytesIO()
+    Image.new("RGB",(90,120),"green").save(buf,"PNG")
+    buf.seek(0)
+    created = writer.post("/api/submissions",headers=wh,data={**body,"cover_file":(buf,"cover.png"),
+                         "work_file":(BytesIO("作品正文".encode()),"我的稿件.txt")})
+    assert created.status_code == 201,created.json
+    sid = created.json["id"]
+    uri = f"/api/submissions/{sid}"
+    review = f"/api/admin/submissions/{sid}/review"
+    assert not reader.get("/api/submissions").json["submissions"]
+    assert not reader.get("/api/items").json["items"]
+    assert not reader.get("/api/search?q=月光&mode=exact").json["items"]
+    assert reader.get(uri+"/cover").status_code == 404
+    assert reader.get(uri+"/file").status_code == 404
+    assert admin.get(uri+"/file").data == "作品正文".encode()
+    assert admin.get(uri+"/cover").mimetype == "image/webp"
+    assert writer.get(uri+"/cover").status_code == 200
+    assert reader.get("/api/admin/submissions").status_code == 403
+    assert reader.get("/api/admin/catalog").status_code == 403
+    assert writer.post(review,headers=wh,json=dict(decision="approve",round=1)).status_code == 403
+    assert admin.post(review,headers=ah,json=dict(decision="return",round=1)).status_code == 400
+    assert admin.post(review,headers=ah,json=dict(decision="return",round=1,note="请补上来源")).status_code == 200
+    assert writer.get("/api/submissions").json["submissions"][0]["note"] == "请补上来源"
+    assert reader.post(uri,headers=rh,json={**body,"round":1}).status_code == 404
+    assert writer.post(uri,headers=wh,json={**body,"round":1,"source_url":"https://example.org/work"}).status_code == 201
+    assert admin.post(review,headers=ah,json=dict(decision="approve",round=1)).status_code == 409
+    approved = admin.post(review,headers=ah,json=dict(decision="approve",round=2))
+    assert approved.status_code == 200
+    assert admin.post(review,headers=ah,json=dict(decision="approve",round=2)).status_code == 409
+    downloaded = reader.get(uri+"/file")
+    assert downloaded.data == "作品正文".encode() and "attachment" in downloaded.headers["Content-Disposition"]
+    assert reader.get("/api/items/"+str(approved.json["item_id"])).json["attachment"]["filename"] == "我的稿件.txt"
+    assert reader.get(uri+"/cover").status_code == 200
+    row = reader.get("/api/search?q=月光&mode=exact").json["items"][0]
+    assert row["id"] == approved.json["item_id"] and row["cover_url"] == uri+"/cover"
+    assert admin.put(f"/api/items/{row['id']}",headers=ah,json=row).status_code == 200
+    with contextmanager_connection(db_path) as db:
+        assert db.execute("SELECT count(*) FROM items").fetchone()[0] == 1
+        assert db.execute("SELECT count(*) FROM sync_jobs WHERE target_version=1").fetchone()[0] == 1
+    admin.delete(f"/api/items/{row['id']}",headers=ah,json={"version":2})
+    assert reader.get(uri+"/cover").status_code == 404
+    assert reader.get(uri+"/file").status_code == 404
+
+
+def test_invalid_submission_and_global_admin_overview(system, monkeypatch):
+    from io import BytesIO
+    from backend import vector
+    app, db_path = system
+    admin, ah = account(app, "editor1")
+    other, oh = account(app, "editor2")
+    author, wh = account(app, "author",admin=False)
+    row = add(other, oh,"别人的馆藏")
+    body=dict(title="稿件",description="有内容",item_type="article")
+    for file in ((BytesIO(b"not an image"),"fake.jpg"),(BytesIO(b"x"*(5*1024*1024+1)),"big.jpg")):
+        assert author.post("/api/submissions",headers=wh,data={**body,"cover_file":file}).status_code in (400,413)
+    assert author.post("/api/submissions",headers=wh,data={**body,"work_file":(BytesIO(b"broken"),"test.pdf")}).status_code == 400
+    assert not author.get("/api/submissions").json["submissions"]
+    assert author.post("/api/submissions",headers=wh,json=body).status_code == 201
+    with contextmanager_connection(db_path) as db:
+        db.execute("UPDATE items SET is_public=0 WHERE id=?", (row["id"],))
+    def offline(config):
+        raise vector.VectorUnavailable("offline")
+    monkeypatch.setattr(vector,"heartbeat",offline)
+    status=admin.get("/api/admin/status").json
+    assert status["overview"]["users"] == 3 and status["overview"]["admins"] == 2
+    assert status["overview"]["private"] == 1 and status["overview"]["pending_reviews"] == 1
+    assert status["pending"] == 1 and status["jobs"][0]["item_id"] == row["id"]
+    assert admin.get("/api/admin/catalog?q=别人").json["items"][0]["maintainer"]=="editor2"

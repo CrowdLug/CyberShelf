@@ -1,0 +1,17 @@
+services:
+  redis:
+    image: redis:8.0
+    ports:
+      - "127.0.0.1:6379:6379"
+    volumes:
+      - redis_data:/data
+  chroma:
+    image: chromadb/chroma:1.5.9
+    ports:
+      - "127.0.0.1:8000:8000"
+    volumes:
+      - chroma_data:/data
+
+volumes:
+  redis_data:
+  chroma_data:

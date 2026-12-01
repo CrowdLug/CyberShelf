@@ -1,0 +1,58 @@
+{
+  "redis": {
+    "redis_version": "5.0.14.1",
+    "states": [
+      "redis",
+      "sqlite",
+      "redis"
+    ],
+    "ranks": [
+      [
+        [
+          "月球轨迹",
+          2
+        ],
+        [
+          "太阳风",
+          1
+        ]
+      ],
+      [
+        [
+          "太阳风",
+          3
+        ],
+        [
+          "月球轨迹",
+          2
+        ]
+      ],
+      [
+        [
+          "太阳风",
+          3
+        ],
+        [
+          "月球轨迹",
+          2
+        ]
+      ]
+    ],
+    "offline_experiment_ms": 1572.274699996342
+  },
+  "backup": {
+    "restored_counts": {
+      "users": 1,
+      "items": 48,
+      "collections": 8,
+      "collection_items": 48,
+      "links": 96,
+      "item_revisions": 48,
+      "sync_jobs": 48,
+      "activity_logs": 49,
+      "item_fts": 48
+    },
+    "integrity_check": "ok",
+    "backup_bytes": 192512
+  }
+}

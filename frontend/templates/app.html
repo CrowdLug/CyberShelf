@@ -1,0 +1,50 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="theme-color" content="#f4f1ea">
+    <title>CyberShelf · 灵感橱窗</title>
+    <link rel="icon" href="data:,">
+    <link rel="stylesheet" href="{{ static_asset('vendor/bootstrap.min.css') }}">
+    <link rel="stylesheet" href="{{ static_asset('css/app.css') }}">
+    <link rel="stylesheet" href="{{ static_asset('css/library.css') }}">
+    <script defer src="{{ static_asset('js/library.js') }}"></script>
+    <script defer src="{{ static_asset('js/app.js') }}"></script>
+</head>
+<body data-graph-script="{{ graph_script }}" data-performance-script="{{ performance_script }}" data-page="{{ page|default('', true) }}" data-item-id="{{ item_id|default('', true) }}">
+    <div class="shell">
+        <aside class="sidebar" id="navigation">
+            <a class="brand" href="/">
+                <span class="brand-mark" aria-hidden="true"><i></i><i></i><i></i></span>
+                <span>CyberShelf<small>灵感橱窗</small></span>
+            </a>
+            <nav aria-label="主导航">
+                <a href="/" data-nav="home">发现</a>
+                <a href="/items" data-nav="items">馆藏</a>
+                <a href="/search" data-nav="search">搜索</a>
+                <a href="/favorites" data-nav="favorites">收藏</a>
+                <a href="/submissions" data-nav="submissions">投稿</a>
+                <a href="/ask" data-nav="ask">问答</a>
+                <a href="/graph" data-nav="graph">作品关联</a>
+                <a href="/performance" data-nav="performance" data-admin hidden>性能报告</a>
+                <a href="/admin" data-nav="admin" data-admin hidden>管理</a>
+            </nav>
+            <div class="sidebar-footer">
+                <a href="/auth" data-nav="auth"><span class="avatar" aria-hidden="true">C</span><span id="sidebar-user">账户</span></a>
+            </div>
+        </aside>
+        <div class="workspace">
+            <header class="top">
+                <button class="mobile-menu btn-secondary" type="button" data-action="toggle-navigation" aria-controls="navigation" aria-expanded="false">菜单</button>
+                <strong id="breadcrumb">发现</strong>
+            </header>
+            <main class="main" id="content" aria-busy="true">
+                <p class="loading" role="status">正在加载工作台…</p>
+            </main>
+        </div>
+    </div>
+    <div id="toast" class="toast-message" role="status" aria-live="polite" hidden></div>
+    <noscript><p>请启用 JavaScript 以使用 CyberShelf。</p></noscript>
+</body>
+</html>
