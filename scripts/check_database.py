@@ -1,4 +1,5 @@
 import argparse
+import re
 import tempfile
 from pathlib import Path
 
@@ -11,34 +12,39 @@ from backend.database import contextmanager_connection, initialize
 from backend.models import TABLES, load_models
 
 
+def sql_definition(sql):
+    # Ignore formatting and identifier quoting while retaining literal values and operators.
+    tokens = re.findall(r"""--[^\n]*|/\*.*?\*/|'(?:''|[^'])*'|"(?:""|[^"])*"|\w+|[^\s]""", sql, re.S)
+    return " ".join(
+        token if token.startswith("'") else token.strip('"').lower()
+        for token in tokens if not token.startswith(("--", "/*")) and token != ";"
+    )
+
+
 def structure(path):
-    """Structural fingerprint: tables, columns, indexes, triggers and views."""
+    """Compare definitions independently of the order objects were created."""
     with contextmanager_connection(path) as db:
-        names = [
-            row[0]
-            for row in db.execute(
-                """SELECT name FROM sqlite_schema WHERE type='table' AND name NOT LIKE 'sqlite_%'
-                   AND name NOT LIKE 'item_fts_%' ORDER BY name"""
-            )
-        ]
+        objects = db.execute("""
+            SELECT type,name,sql FROM sqlite_schema
+            WHERE name NOT GLOB 'sqlite_*' AND name NOT GLOB 'item_fts_*'
+        """).fetchall()
         shape = {}
-        for name in names:
-            shape["table:" + name] = [tuple(row[1:]) for row in db.execute(f"PRAGMA table_info({name})")]
-            shape["index:" + name] = [
-                (row[1], row[2], row[4]) for row in db.execute(f"PRAGMA index_list({name})")
+        for kind, name, sql in objects:
+            shape[f"{kind}:{name}"] = sql_definition(sql)
+            if kind != "table":
+                continue
+            shape[f"columns:{name}"] = [
+                tuple(row[1:]) for row in db.execute("SELECT * FROM pragma_table_info(?)", (name,))
             ]
-        shape["triggers"] = [
-            row[0] for row in db.execute("SELECT name FROM sqlite_schema WHERE type='trigger' ORDER BY name")
-        ]
-        shape["views"] = [
-            row[0] for row in db.execute("SELECT name FROM sqlite_schema WHERE type='view' ORDER BY name")
-        ]
-        shape["virtual"] = [
-            row[0]
-            for row in db.execute(
-                "SELECT name FROM sqlite_schema WHERE type='table' AND sql LIKE 'CREATE VIRTUAL TABLE%' ORDER BY name"
-            )
-        ]
+            keys = {}
+            for row in db.execute("SELECT * FROM pragma_foreign_key_list(?)", (name,)):
+                keys.setdefault(row[0], []).append(tuple(row[1:]))
+            shape[f"foreign_keys:{name}"] = sorted(tuple(sorted(key)) for key in keys.values())
+            indexes = []
+            for _, index, unique, origin, partial in db.execute("SELECT * FROM pragma_index_list(?)", (name,)):
+                columns = tuple(tuple(row) for row in db.execute("SELECT * FROM pragma_index_xinfo(?)", (index,)))
+                indexes.append((index if origin == "c" else "", unique, origin, partial, columns))
+            shape[f"indexes:{name}"] = sorted(indexes)
     return shape
 
 
@@ -63,9 +69,8 @@ def verify(path):
             raise SystemExit("SQLite 完整性检查失败")
         if db.execute("PRAGMA foreign_key_check").fetchone():
             raise SystemExit("SQLite 外键检查失败")
-        # integrity-check 只校验索引段结构；内容与索引是否一致由下面的条目数比对和
-        # v_anomaly 的 item_missing_search_tokens 兜底（构造失配时 integrity-check 不会报错）。
-        db.execute("INSERT INTO item_fts(item_fts) VALUES('integrity-check')")
+        # rank=1 additionally compares the inverted index against its external content.
+        db.execute("INSERT INTO item_fts(item_fts,rank) VALUES('integrity-check',1)")
         rows = db.execute(
             "SELECT check_name,count(*),group_concat(row_id) FROM v_anomaly GROUP BY check_name"
         ).fetchall()

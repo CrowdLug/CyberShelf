@@ -114,9 +114,58 @@ function options(values, selected = "", blank = "") {
     return entries.map(([key, label]) => `<option value="${esc(key)}"${String(selected) === key ? " selected" : ""}>${esc(label)}</option>`).join("");
 }
 
-function itemOptions(items, selected, blank = "请选择") {
-    return '<option value="">' + esc(blank) + '</option>' + items.map(item =>
-        `<option value="${Number(item.id)}"${String(selected) === String(item.id) ? " selected" : ""}>${esc(item.title)}</option>`).join("");
+function itemPicker(label, name, {selected = "", blank = "请选择", required = false, ...filters} = {}) {
+    return `<div class="item-picker" data-item-picker data-filters="${esc(JSON.stringify(filters))}">
+        <label>${label}<select name="${name}"${required ? " required" : ""}><option value="">${blank}</option>
+        ${selected ? `<option value="${esc(selected)}" selected>作品 #${esc(selected)}</option>` : ""}</select></label>
+        <div class="actions"><input type="search" aria-label="按标题查找${label}" placeholder="按标题筛选" maxlength="200">
+        <button class="btn-secondary" type="button" data-action="find-item">查找</button>
+        <button class="btn-secondary" type="button" data-action="more-item-options" hidden>更多选项</button></div>
+        <small class="print" role="status"></small>
+    </div>`;
+}
+
+async function loadItemOptions(picker, append = false) {
+    const select = picker.querySelector("select");
+    const more = picker.querySelector('[data-action="more-item-options"]');
+    const status = picker.querySelector('[role="status"]');
+    const find = picker.querySelector('[data-action="find-item"]');
+    if (picker.dataset.loading) return;
+    picker.dataset.loading = "true";
+    find.disabled = more.disabled = true;
+    try {
+        const query = append ? picker.dataset.query : picker.querySelector('input[type="search"]').value.trim();
+        const params = new URLSearchParams({
+            ...JSON.parse(picker.dataset.filters), q: query, limit: "30",
+            ...(select.value ? {selected: select.value} : {}),
+            ...(append ? {offset: more.dataset.offset} : {})
+        });
+        const {items, selected, next_offset} = await api(`/api/items/options?${params}`);
+        const selection = select.value;
+        if (!append) select.options.length = 1;
+        const options = new Set(Array.from(select.options, option => option.value));
+        for (const item of [selected, ...items].filter(Boolean)) {
+            if (options.has(String(item.id))) continue;
+            const text = [item.title, types[item.item_type], item.release_year, `#${item.id}`].filter(Boolean).join(" · ");
+            select.add(new Option(text, item.id));
+            options.add(String(item.id));
+        }
+        select.value = options.has(selection) ? selection : "";
+        picker.dataset.query = query;
+        more.hidden = next_offset == null;
+        more.dataset.offset = next_offset ?? "";
+        status.textContent = !append && !items.length ? "没有匹配的作品。" : "";
+    } catch (error) {
+        status.textContent = error.message;
+    } finally {
+        delete picker.dataset.loading;
+        find.disabled = more.disabled = false;
+    }
+}
+
+function moreButton(kind, offset, label) {
+    return `<div class="subsection"><button type="button" class="btn-secondary" data-action="load-more"
+        data-kind="${kind}" data-offset="${Number(offset ?? 0)}"${offset == null ? " hidden" : ""}>${label}</button></div>`;
 }
 
 function submit(label) {
@@ -150,23 +199,26 @@ function editor(item = {}, forSubmission = false) {
     </form>`;
 }
 
-function collectionsPanel(collections, items) {
-    const groups = collections.map(collection => `<li><div class="wide"><div class="panel-header">
+function collectionRows(collections, favoritesOnly) {
+    return collections.map(collection => `<li><div class="wide"><div class="panel-header">
         <strong>${esc(collection.name)}</strong><button type="button" class="btn-danger-soft" data-action="delete-collection" data-id="${Number(collection.id)}">删除分组</button>
-        </div>${(collection.items || []).map(row => {
-            const item = typeof row === "object" ? row : (items.find(entry => Number(entry.id) === Number(row)) || { id: row, title: `条目 ${row}` });
-            return `<div class="actions">${itemLink(item)}<button class="btn-secondary" type="button" data-action="remove-member" data-collection="${Number(collection.id)}" data-id="${Number(item.id)}">移出</button></div>`;
-        }).join("")}
-        ${items.some(item => !collection.items.some(member => member.id === item.id)) ? `<form class="toolbar subsection" data-form="add-member" data-id="${Number(collection.id)}">
-            <label class="grow">加入条目<select name="item_id" required>${itemOptions(items.filter(item => !collection.items.some(member => member.id === item.id)))}</select></label>${submit("加入分组")}
-        </form>` : '<p class="print">暂无可加入的作品。</p>'}</div></li>`).join("");
-    return panel("收藏分组", `<form class="toolbar" data-form="create-collection">
-        <label class="grow">分组名称<input name="name" required maxlength="80" placeholder="例如 科幻与未来"></label>${submit("新建分组")}</form>
-        <ul class="collection-list">${groups}</ul>${!collections.length ? empty("尚未创建分组。") : ""}`);
+        </div>${collection.items.map(item => `<div class="actions">${itemLink(item)}<button class="btn-secondary" type="button"
+            data-action="remove-member" data-collection="${Number(collection.id)}" data-id="${Number(item.id)}">移出</button></div>`).join("")}
+        <form class="toolbar subsection" data-form="add-member" data-id="${Number(collection.id)}">
+            ${itemPicker("加入作品", "item_id", {required: true, collection: collection.id, favorited: Number(favoritesOnly)})}
+            ${submit("加入分组")}</form></div></li>`).join("");
 }
 
-function graphFilters(items, start, depth, relation, required = false) {
-    return `<label>从哪部作品开始<select name="start"${required ? " required" : ""}>${itemOptions(items, start, required ? "请选择" : "不限作品范围")}</select></label>
+function collectionsPanel({collections, next_offset}, favoritesOnly = false) {
+    return panel("收藏分组", `<form class="toolbar" data-form="create-collection">
+        <label class="grow">分组名称<input name="name" required maxlength="80" placeholder="例如 科幻与未来"></label>${submit("新建分组")}</form>
+        <ul class="collection-list" id="collection-list">${collectionRows(collections, favoritesOnly)}</ul>
+        ${!collections.length ? empty("尚未创建分组。") : ""}
+        ${moreButton("collections", next_offset, "加载更多分组")}`);
+}
+
+function graphFilters(start, depth, relation, required = false) {
+    return `${itemPicker("从哪部作品开始", "start", {selected: start, required, blank: required ? "请选择" : "不限作品范围"})}
         <label>查找范围<select name="depth">${options({ 1: "直接关联", 2: "延伸两层", 3: "延伸三层" }, depth)}</select></label>
         <label>关联类别<select name="relation_type">${options(relations, relation, "全部关联")}</select></label>`;
 }
@@ -236,14 +288,14 @@ async function drawGraph(paths, start) {
 }
 
 async function renderGraph() {
-    const { items } = await api("/api/items/options");
-    const start = Number(queryParams.get("start"));
+    const start = Number(queryParams.get("start")) || "";
     const depth = queryParams.get("depth") || "3";
     const relation = queryParams.get("relation_type") || "";
     main.innerHTML = heading("作品关联", "从一部作品出发，看看还能发现哪些相关内容。")
         + panel("选择作品", `<form class="filters" action="/graph" method="get">
-            ${graphFilters(items, start, depth, relation, true)}${submit("查找关联")}</form>`)
+            ${graphFilters(start, depth, relation, true)}${submit("查找关联")}</form>`)
         + `<div class="subsection" id="graph-results" aria-live="polite">${start ? '<p class="loading">正在查询关联路径…</p>' : ""}</div>`;
+    void loadItemOptions(main.querySelector("[data-item-picker]"));
     if (!start) return;
     const args = new URLSearchParams({ depth });
     if (relation) args.set("relation_type", relation);
@@ -310,13 +362,31 @@ function graphResultTable(results) {
     return `<div class="table-wrap"><table><thead><tr><th>数据集</th><th>索引方案</th><th>中位延迟（ms）</th><th>P95（ms）</th><th>SQL 与计划</th></tr></thead><tbody>${rows}</tbody></table></div>`;
 }
 
+function searchScopeTable(report) {
+    const rows = report.measurements.map(row => `<tr><td>${formatNumber(row.public_percent, 0)}%</td>
+        <td>${formatNumber(row.visible_items, 0)}</td><td>${formatNumber(row.median_request_bytes, 0)}</td>
+        <td>${formatNumber(row.median_ms, 3)}</td><td>${formatNumber(row.p95_ms, 3)}</td></tr>`).join("");
+    return `<p class="print">${formatNumber(report.items, 0)} 部作品 · ${formatNumber(report.owners, 0)} 位所有者 · 每组 ${formatNumber(report.repetitions, 0)} 次</p>
+        <div class="table-wrap"><table><thead><tr><th>公开比例</th><th>可见作品</th><th>请求体（字节）</th><th>中位延迟（ms）</th><th>P95（ms）</th></tr></thead><tbody>${rows}</tbody></table></div>
+        <p class="print">使用合成向量，耗时衡量 SQLite 和 Chroma 的检索链路。</p>`;
+}
+
+function consistencyTable(report) {
+    const rows = report.results.map(row => `<tr><td>${esc(row.scenario)}</td><td>${formatNumber(row.request_ms, 2)}</td>
+        <td>${formatNumber(row.sync_ms, 2)}</td><td>${row.passed ? "通过" : "失败"}</td></tr>`).join("");
+    return `<p class="print">评测模型 ${esc(report.model)}</p><div class="table-wrap"><table><thead>
+        <tr><th>同步场景</th><th>业务请求（ms）</th><th>索引同步（ms）</th><th>结果</th></tr></thead><tbody>${rows}</tbody></table></div>`;
+}
+
 async function renderPerformance() {
-    const { results = [], production = [], retrieval } = await api("/api/performance");
+    const { results = [], production = [], retrieval, search_scope, consistency } = await api("/api/performance");
     const chart = '<div class="chart" id="performance-plot" role="img" aria-label="不同索引的查询延迟柱状图" hidden></div>';
     main.innerHTML = heading("数据库性能中心", "查看独立实验库里的索引对照、SQL 执行计划和检索评测结果。")
         + `<div class="stack">${production.length ? panel("正式表结构下的覆盖索引对照", graphResultTable(production)) : ""}
         ${panel("递归查询索引对照", results.length ? chart + graphResultTable(results) : empty("当前还没有保存索引性能实验结果。"))}
-        ${panel("检索质量", retrievalTable(retrieval))}</div>`;
+        ${panel("检索质量", retrievalTable(retrieval))}
+        ${search_scope?.measurements?.length ? panel("语义检索规模实验", searchScopeTable(search_scope)) : ""}
+        ${consistency?.results?.length ? panel("向量同步与故障恢复", consistencyTable(consistency)) : ""}</div>`;
     if (results.length) await drawPerf(results);
 }
 
@@ -351,7 +421,7 @@ async function renderAdmin(refreshChecks = false) {
         : empty(esc(consistency || "运行索引核对后查看版本差异。"));
     main.innerHTML = heading("数据库管理", "检查服务连接、异步索引状态和缓存恢复情况。",
         '<button class="btn-secondary" type="button" data-action="refresh-admin">刷新状态</button>')
-        + adminOverview(status.overview, queue.submissions, selected, catalog)
+        + adminOverview(status.overview, queue, selected, catalog)
         + `<div class="tile-grid">${metric("等待同步", status.pending ?? 0)}${metric("失败任务", status.failed ?? 0)}${metric("已同步内容", status.synced ?? 0)}</div>
         <div class="split">${panel("数据库连接", `<ul id="admin-services" class="record-list">${services(status)}</ul>
             <div class="subsection">SQLite 文件大小：${formatNumber(Number(status.db_bytes || 0) / 1024, 1)} KiB<br>最近索引更新：${formatDate(status.index_updated_at)}</div>`)}
@@ -426,6 +496,18 @@ async function renderPage() {
         main.focus();
     }
 }
+
+document.addEventListener("focusin", event => {
+    if (!event.target.matches('[data-item-picker] select')) return;
+    const picker = event.target.closest("[data-item-picker]");
+    if (!Object.hasOwn(picker.dataset, "query")) void loadItemOptions(picker);
+});
+
+document.addEventListener("keydown", event => {
+    if (event.key !== "Enter" || event.isComposing || !event.target.matches('[data-item-picker] input[type="search"]')) return;
+    event.preventDefault();
+    void loadItemOptions(event.target.closest("[data-item-picker]"));
+});
 
 document.addEventListener("submit", async event => {
     const form = event.target.closest("form[data-form]");
@@ -520,6 +602,13 @@ document.addEventListener("click", async event => {
     button.disabled = true;
     try {
         switch (action) {
+            case "find-item":
+            case "more-item-options":
+                await loadItemOptions(button.closest("[data-item-picker]"), action === "more-item-options");
+                return;
+            case "load-more":
+                await loadMore(button);
+                return;
             case "favorite":
                 renderEngagement(await api(`/api/items/${itemId}/favorite`, button.dataset.saved === "true" ? "DELETE" : "PUT"));
                 return;

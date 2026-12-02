@@ -1,3 +1,4 @@
+import json
 import re
 import sqlite3
 import time
@@ -14,10 +15,10 @@ from werkzeug.security import check_password_hash, generate_password_hash
 
 from backend import graph, hot, jobs, vector
 from backend.app import get_db
-from backend.answers import generate_answer, generate_local_answer
+from backend.answers import PUBLIC_SOURCES, SOURCE_FIELDS, catalog_answer, generate_answer, generate_local_answer
 from backend.database import transaction
 from backend.items import ITEM_TYPES, audit, get_item, insert_item, record_change
-from backend.search import search, tokens_for
+from backend.search import search
 
 api = Blueprint("api", __name__, url_prefix="/api")
 MODES = {"exact", "keyword", "semantic", "hybrid"}
@@ -59,6 +60,12 @@ def page_args():
     limit = number(request.args.get("limit", "100"), "limit", 1, 200)
     offset = number(request.args.get("offset", "0"), "offset", 0, 2**31-1)
     return limit, offset
+
+
+def page_response(name, rows, limit, offset):
+    rows = list(rows)
+    return jsonify({name: [dict(row) for row in rows[:limit]],
+                    "next_offset": offset + limit if len(rows) > limit else None})
 
 
 def owned_item(db, item_id, deleted=False):
@@ -174,23 +181,19 @@ def logout():
     return jsonify(identity(None))
 
 
-def item_window(viewer, item_type, column, after, limit, offset):
-    # (owner_id=? OR is_public=1) 在 updated_at 上有索引：拆成两段索引扫描交给归并器按 (时间,编号) 取本页。
-    # created_at 没有索引，继续单段扫描，否则两段随机回表反而更慢。
-    cursor = f" AND ({column},id)<(?,?)" if after else ""
+def item_window(viewer, item_type, column, after, limit, offset, *, backwards=False):
+    # Merge disjoint owner and public index scans in chronological order.
+    direction = "ASC" if backwards else "DESC"
+    comparison = ">" if backwards else "<"
+    cursor = f" AND ({column},id){comparison}(?,?)" if after else ""
     head = (viewer, item_type, item_type, *(after or ()))
-    if column != "updated_at":
-        sql = f"""SELECT {ITEM_COLUMNS} FROM items
-            WHERE (owner_id=? OR is_public=1) AND deleted_at IS NULL AND (? IS NULL OR item_type=?){cursor}
-            ORDER BY {column} DESC,id DESC LIMIT ? OFFSET ?"""
-        return sql, (*head, limit, offset)
-    sql = f"""SELECT {ITEM_COLUMNS} FROM (
+    sql = f"""SELECT {ITEM_COLUMNS},created_at FROM (
         SELECT {ITEM_COLUMNS},created_at FROM items
             WHERE owner_id=? AND deleted_at IS NULL AND (? IS NULL OR item_type=?){cursor}
         UNION ALL
         SELECT {ITEM_COLUMNS},created_at FROM items
             WHERE is_public=1 AND deleted_at IS NULL AND owner_id<>? AND (? IS NULL OR item_type=?){cursor}
-        ) ORDER BY {column} DESC,id DESC LIMIT ? OFFSET ?"""
+        ) ORDER BY {column} {direction},id {direction} LIMIT ? OFFSET ?"""
     return sql, (*head, *head, limit, offset)
 
 
@@ -201,7 +204,7 @@ def keyset(value):
     parts = value.split(",")
     if len(parts) != 2:
         abort(400, "游标格式应为 after=<时间戳>,<编号>")
-    return tuple(number(part, "游标") for part in parts)
+    return number(parts[0], "时间戳"), number(parts[1], "作品编号")
 
 
 @api.get("/items")
@@ -217,22 +220,65 @@ def list_items():
         abort(400, "请选择有效的排序方式")
     column = "created_at" if order == "created" else "updated_at"
     after = keyset(request.args.get("after"))
+    before = keyset(request.args.get("before"))
+    if before and after:
+        abort(400, "每次只接受一个翻页方向")
     scope = "(owner_id=? OR is_public=1) AND deleted_at IS NULL"
-    counts = dict(db.execute(f"SELECT item_type,count(*) FROM items WHERE {scope} GROUP BY item_type", (owner(),)))
-    total = counts.get(item_type, 0) if item_type else sum(counts.values())
-    pages = max(1, (total + limit - 1) // limit)
-    page = 1 if after else min(page, pages)
-    rows = db.execute(*item_window(owner(), item_type, column, after, limit, (page - 1) * limit))
-    return jsonify(items=list(map(dict, rows)), total=total, page=page, pages=pages, categories=counts)
+    counts = total = pages = None
+    if request.args.get("counts") != "0":
+        counts = dict(db.execute(f"SELECT item_type,count(*) FROM items WHERE {scope} GROUP BY item_type", (owner(),)))
+        total = counts.get(item_type, 0) if item_type else sum(counts.values())
+        pages = max(1, (total + limit - 1) // limit)
+    if not (after or before) and pages:
+        page = min(page, pages)
+    offset = 0 if after or before else (page - 1) * limit
+    rows = [dict(row) for row in db.execute(
+        *item_window(owner(), item_type, column, after or before, limit + 1, offset, backwards=bool(before))
+    )]
+    items = rows[:limit]
+    if before:
+        items.reverse()
+    def cursor(item):
+        return f"{item[column]},{item['id']}"
+    next_cursor = cursor(items[-1]) if items and (before or len(rows) > limit) else None
+    has_previous = len(rows) > limit if before else bool(after or offset)
+    prev_cursor = cursor(items[0]) if items and has_previous else None
+    for item in items:
+        item.pop("created_at", None)
+    return jsonify(items=items, total=total, page=page, pages=pages, categories=counts,
+                   next_cursor=next_cursor, prev_cursor=prev_cursor)
 
 
 @api.get("/items/options")
 def item_options():
     limit, offset = page_args()
-    rows = get_db().execute("""SELECT id,title,owner_id FROM items
-        WHERE deleted_at IS NULL AND (is_public=1 OR owner_id=?) ORDER BY title,id LIMIT ? OFFSET ?""",
-        (owner(), limit, offset))
-    return jsonify(items=list(map(dict, rows)))
+    db = get_db()
+    query = field(request.args, "q", 200)
+    selected = request.args.get("selected")
+    where = "deleted_at IS NULL AND (is_public=1 OR owner_id=?)"
+    params = [owner()]
+    if request.args.get("owned") == "1":
+        where += " AND owner_id=?"
+        params.append(owner())
+    if request.args.get("public") == "1":
+        where += " AND is_public=1"
+    if request.args.get("favorited") == "1":
+        where += " AND EXISTS (SELECT 1 FROM favorites f WHERE f.user_id=? AND f.item_id=items.id)"
+        params.append(owner())
+    collection = request.args.get("collection")
+    if collection:
+        where += " AND NOT EXISTS (SELECT 1 FROM collection_items c WHERE c.owner_id=? AND c.collection_id=? AND c.item_id=items.id)"
+        params.extend((owner(), number(collection, "分组")))
+    excluded = request.args.get("exclude")
+    if excluded:
+        where += " AND id<>?"
+        params.append(number(excluded, "作品"))
+    base = f"SELECT id,title,owner_id,item_type,release_year FROM items WHERE {where}"
+    selection = db.execute(base + " AND id=?", (*params, number(selected, "作品"))).fetchone() if selected else None
+    rows = db.execute(base + " AND instr(lower(title),lower(?))>0 ORDER BY title,id LIMIT ? OFFSET ?",
+                      (*params, query, limit + 1, offset)).fetchall()
+    return jsonify(items=[dict(row) for row in rows[:limit]], selected=dict(selection) if selection else None,
+                   next_offset=offset + limit if len(rows) > limit else None)
 
 
 @api.post("/items")
@@ -313,7 +359,6 @@ def change_item(item_id):
             parameters = (item_id, expected)
         else:
             details = item_metadata({**dict(current), **data}, existing_cover=current["cover_url"])
-            tokens = tokens_for(values[0], " ".join((values[1], *details[:3])), values[2])
             query = """UPDATE items SET title=?,description=?,item_type=?,creator=?,release_year=?,tags=?,
                        cover_url=?,source_url=?,updated_at=unixepoch(),version=version+1
                        WHERE id=? AND version=? RETURNING *"""
@@ -321,7 +366,7 @@ def change_item(item_id):
         row = db.execute(query, parameters).fetchone()
         if row is None:
             abort(409, "内容已被修改，请刷新后重试")
-        record_change(db, row, "delete" if deleting else "update", "" if deleting else tokens)
+        record_change(db, row, "delete" if deleting else "update", actor_id=owner())
     if deleting:
         hot.invalidate(current_app.config, owner())
     return jsonify(item=dict(row))
@@ -341,15 +386,20 @@ def collections():
     db = get_db()
     limit, offset = page_args()
     groups = {row["id"]: {**dict(row), "items": []} for row in db.execute(
-        "SELECT * FROM collections WHERE owner_id=? ORDER BY id LIMIT ? OFFSET ?", (owner(), limit, offset)
+        "SELECT * FROM collections WHERE owner_id=? ORDER BY id LIMIT ? OFFSET ?", (owner(), limit + 1, offset)
     )}
+    next_offset = offset + limit if len(groups) > limit else None
+    if next_offset is not None:
+        groups.popitem()
     for row in db.execute(
         """SELECT ci.collection_id,i.* FROM collection_items ci JOIN items i ON i.id=ci.item_id
-           WHERE ci.owner_id=? AND i.deleted_at IS NULL AND (i.is_public=1 OR i.owner_id=ci.owner_id) ORDER BY ci.added_at,ci.item_id""", (owner(),)
+           WHERE ci.owner_id=? AND ci.collection_id IN (SELECT value FROM json_each(?))
+             AND i.deleted_at IS NULL AND (i.is_public=1 OR i.owner_id=ci.owner_id)
+           ORDER BY ci.added_at,ci.item_id""", (owner(), json.dumps(list(groups)))
     ):
         item = dict(row)
         groups[item.pop("collection_id")]["items"].append(item)
-    return jsonify(collections=list(groups.values()))
+    return jsonify(collections=list(groups.values()), next_offset=next_offset)
 
 
 @api.post("/collections")
@@ -425,11 +475,13 @@ def add_link():
         abort(400, "不能关联到内容自身")
     db = get_db()
     with transaction(db):
-        owned_item(db, origin)
-        owned_item(db, destination)
+        source = readable_item(db, origin)
+        target = readable_item(db, destination)
+        if source["owner_id"] != target["owner_id"] and not (source["is_public"] and target["is_public"]):
+            abort(400, "跨作者关联需要两部公开作品")
         link = db.execute(
             """INSERT INTO links(owner_id,from_item_id,to_item_id,relation_type,reason)
-               VALUES(?,?,?,?,?) RETURNING *""", (owner(), origin, destination, kind, reason)
+               VALUES(?,?,?,?,?) RETURNING *""", (source["owner_id"], origin, destination, kind, reason)
         ).fetchone()
         audit(db, owner(), "link_create", origin, str(destination))
     return jsonify(link=dict(link)), 201
@@ -440,10 +492,12 @@ def delete_link(link_id):
     require_admin()
     db = get_db()
     with transaction(db):
-        found = db.execute("DELETE FROM links WHERE owner_id=? AND id=? RETURNING from_item_id",
-                           (owner(), number(link_id, "id"))).fetchone()
+        found = db.execute("SELECT from_item_id,to_item_id FROM links WHERE id=?", (link_id,)).fetchone()
         if found is None:
             abort(404, "找不到关联")
+        readable_item(db, found["from_item_id"])
+        readable_item(db, found["to_item_id"])
+        db.execute("DELETE FROM links WHERE id=?", (link_id,))
         audit(db, owner(), "link_delete", found["from_item_id"], str(link_id))
     return jsonify(message="关联已删除")
 
@@ -455,9 +509,11 @@ def graph_paths(item_id):
     depth = number(request.args.get("depth", "3"), "depth", 1, 3)
     relation = field(request.args, "relation_type", 40) or None
     start = time.perf_counter()
-    result = graph.paths(db, item["owner_id"], item_id, depth, relation, public_only=item["owner_id"] != owner())
-    return jsonify(paths=result, elapsed_ms=round((time.perf_counter() - start)*1000, 3),
-                   truncated=len(result) >= 500)
+    limit = 500
+    # The recursive CTE budget includes its seed. Keep one extra path to detect truncation.
+    result = graph.paths(db, item["owner_id"], item_id, depth, relation, budget=limit + 2, viewer_id=owner())
+    return jsonify(paths=result[:limit], elapsed_ms=round((time.perf_counter() - start)*1000, 3),
+                   truncated=len(result) > limit)
 
 
 @api.get("/search")
@@ -473,7 +529,7 @@ def query_items():
         item = readable_item(db, start)
         depth = number(request.args.get("depth") or "3", "depth", 1, 3)
         relation = field(request.args, "relation_type", 40) or None
-        ids = graph.scope(db, item["owner_id"], start, depth, relation, public_only=item["owner_id"] != owner())
+        ids = graph.scope(db, item["owner_id"], start, depth, relation, viewer_id=owner())
     if not q:
         return jsonify(items=[], mode=mode, effective_mode=mode)
     result, effective = search(db, current_app.config, None, q, mode, allowed_ids=ids, viewer_id=owner())
@@ -538,8 +594,8 @@ def favorites():
         SELECT items.* FROM favorites JOIN items ON items.id=favorites.item_id
         WHERE favorites.user_id=? AND items.deleted_at IS NULL AND (items.is_public=1 OR items.owner_id=?)
         ORDER BY favorites.created_at DESC,items.id DESC LIMIT ? OFFSET ?
-    """, (owner(), owner(), limit, offset))
-    return jsonify(items=list(map(dict, rows)))
+    """, (owner(), owner(), limit + 1, offset))
+    return page_response("items", rows, limit, offset)
 
 
 @api.put("/items/<int:item_id>/favorite")
@@ -620,16 +676,21 @@ def answer_question(data, question):
     db = get_db()
     config = current_app.config
     documents = {}
-    for title in re.findall(r"《([^》]+)》", question)[:4]:
-        matches = db.execute("""SELECT id,title,description FROM items
-            WHERE is_public=1 AND deleted_at IS NULL AND title=? COLLATE NOCASE ORDER BY id LIMIT 4""",
-            (title.strip(),))
+    titles = re.findall(r"《([^》]+)》", question)[:4]
+    facts = catalog_answer(db, question, titles)
+    if facts is not None:
+        answer, sources = facts
+        return jsonify(answer=answer, sources=sources, mode="catalog")
+    for title in titles:
+        matches = db.execute(PUBLIC_SOURCES + " AND title=? COLLATE NOCASE ORDER BY id LIMIT 4",
+                             (title.strip(),))
         documents.update((item["id"], item) for item in matches)
-    if documents:
+    if titles:
         results = list(documents.values())[:4]
     else:
-        results, _ = search(db, config, None, question, "keyword", limit=4)
-    sources = [{name: item[name] for name in ("id", "title", "description")} for item in results]
+        results, _ = search(db, config, None, question, "hybrid", limit=4)
+    sources = [{name: item[name] for name in SOURCE_FIELDS}
+               for item in results]
     key = config.get("GEMINI_API_KEY")
     if not sources:
         return jsonify(answer="馆藏里暂未找到相关作品。可以试试作品名或更短的关键词。",

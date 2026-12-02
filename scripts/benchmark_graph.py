@@ -27,13 +27,13 @@ def generate_graph(db, nodes, edges, seed=20261117):
         PRAGMA foreign_keys=ON;
         PRAGMA automatic_index=OFF;
         CREATE TABLE items(id INTEGER PRIMARY KEY, owner_id INTEGER NOT NULL,
-                           title TEXT NOT NULL, deleted_at INTEGER);
+                           title TEXT NOT NULL, deleted_at INTEGER, is_public INTEGER DEFAULT 1);
         CREATE TABLE links(id INTEGER PRIMARY KEY, owner_id INTEGER NOT NULL,
                            from_item_id INTEGER NOT NULL REFERENCES items,
                            to_item_id INTEGER NOT NULL REFERENCES items,
                            relation_type TEXT NOT NULL, CHECK(from_item_id<>to_item_id));
     """)
-    db.executemany("INSERT INTO items VALUES(?,1,?,NULL)", ((i, f"Node {i}") for i in range(1, nodes+1)))
+    db.executemany("INSERT INTO items(id,owner_id,title) VALUES(?,1,?)", ((i, f"Node {i}") for i in range(1, nodes+1)))
     populate_edges(db, nodes, edges, seed)
 
 
@@ -77,7 +77,7 @@ def benchmark(repetitions, production=False):
             else:
                 generate_graph(db, nodes, edges)
                 strategies = STRATEGIES
-            parameters = dict(start=1, owner=1, depth=3, relation="RELATED_TO", budget=501)
+            parameters = dict(start=1, owner=1, viewer=1, depth=3, relation="RELATED_TO", budget=501)
             sql = path_query(parameters["relation"])
             expected = None
             for strategy, ddl in strategies.items():

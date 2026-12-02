@@ -33,6 +33,22 @@ WHEN new.updated_at < new.created_at BEGIN
 END;
 
 -- 检索与列表共用的可见性视图。
+CREATE TRIGGER IF NOT EXISTS links_public_ai BEFORE INSERT ON links
+WHEN EXISTS (SELECT 1 FROM items a JOIN items b ON b.id=new.to_item_id
+    WHERE a.id=new.from_item_id AND a.owner_id<>b.owner_id AND
+    (a.is_public=0 OR b.is_public=0 OR a.deleted_at IS NOT NULL OR b.deleted_at IS NOT NULL))
+BEGIN
+    SELECT RAISE(ABORT, '跨作者关联需要两部公开在架作品');
+END;
+
+CREATE TRIGGER IF NOT EXISTS links_public_au BEFORE UPDATE OF from_item_id,to_item_id ON links
+WHEN EXISTS (SELECT 1 FROM items a JOIN items b ON b.id=new.to_item_id
+    WHERE a.id=new.from_item_id AND a.owner_id<>b.owner_id AND
+    (a.is_public=0 OR b.is_public=0 OR a.deleted_at IS NOT NULL OR b.deleted_at IS NOT NULL))
+BEGIN
+    SELECT RAISE(ABORT, '跨作者关联需要两部公开在架作品');
+END;
+
 CREATE VIEW IF NOT EXISTS v_item_public AS
 SELECT id, owner_id, title, item_type, creator, release_year, tags, cover_url, version, view_count, created_at, updated_at
 FROM items
@@ -50,9 +66,9 @@ UNION ALL
 SELECT 'item_missing_search_tokens', i.id FROM items i
     WHERE i.deleted_at IS NULL AND trim(i.search_tokens) = '' AND trim(i.title) <> ''
 UNION ALL
-SELECT 'link_endpoint_owner_mismatch', l.id FROM links l
+SELECT 'link_endpoint_missing_or_origin_owner_mismatch', l.id FROM links l
     WHERE NOT EXISTS (SELECT 1 FROM items a WHERE a.id = l.from_item_id AND a.owner_id = l.owner_id)
-       OR NOT EXISTS (SELECT 1 FROM items b WHERE b.id = l.to_item_id AND b.owner_id = l.owner_id)
+       OR NOT EXISTS (SELECT 1 FROM items b WHERE b.id = l.to_item_id)
 UNION ALL
 SELECT 'collection_item_owner_mismatch', ci.collection_id FROM collection_items ci
     WHERE NOT EXISTS (SELECT 1 FROM collections c WHERE c.id = ci.collection_id AND c.owner_id = ci.owner_id)

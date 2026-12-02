@@ -145,8 +145,10 @@ def create_app(overrides=None):
 
         graph_report = report("graph.json", {})
         production = report("graph-production.json", {})
+        retrieval = report("search-catalog.json", None) or report("search.json", None)
         return jsonify(results=graph_report.get("results", []), production=production.get("results", []),
-                       retrieval=report("search.json", None))
+                       retrieval=retrieval, search_scope=report("search-scope.json", None),
+                       consistency=report("consistency-v6.json", None))
 
     from backend.api import api
     from backend.submissions import submission

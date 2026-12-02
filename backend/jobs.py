@@ -139,6 +139,7 @@ def _apply(db, config, job):
                     "item_id": item["id"],
                     "owner_id": item["owner_id"],
                     "embedding_version": item["version"],
+                    "document_format": vector.DOCUMENT_FORMAT,
                 }],
             )
     return "done"
@@ -209,7 +210,7 @@ def reconcile(db, config, owner_id, dry_run=False):
             elif metadata is None:
                 counts["missing"] += 1
                 work.append((item["id"], item["version"], "upsert"))
-            elif metadata.get("embedding_version") != item["version"]:
+            elif not vector.is_current(metadata, item):
                 counts["stale"] += 1
                 work.append((item["id"], item["version"], "upsert"))
 

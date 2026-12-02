@@ -8,6 +8,7 @@ import statistics
 import time
 from pathlib import Path
 
+from backend import vector
 from backend.config import ROOT, settings
 from backend.database import contextmanager_connection
 from backend.jobs import reconcile
@@ -87,10 +88,12 @@ def run(config, username, cases):
         "python_version": platform.python_version(),
         "sqlite_version": sqlite3.sqlite_version,
         "model": Path(config["MODEL_PATH"]).name,
+        "document_format": vector.DOCUMENT_FORMAT,
+        "query_instruction": vector.QUERY_INSTRUCTION,
         "device": "cpu",
         "random_seed": SEED,
         "top_k": 5,
-        "method": "每个查询每种模式测量一次，预热后固定种子乱序。时延包含查询分词或模型推理、检索与返回 SQLite 记录，不含网页渲染。人工标注为单份演示语料的初步评测。",
+        "method": "每个查询每种模式测量一次，预热后固定种子乱序。语义与混合模式共享查询向量缓存，时延包含缓存命中和未命中两种请求，以及检索和 SQLite 回表时间。人工标注来自单份演示语料。",
         "metrics": summarize(results),
         "groups": {
             group: summarize([row for row in results if row["group"] == group])
@@ -104,7 +107,7 @@ def main():
     config = settings()
     parser = argparse.ArgumentParser(description="评测 CyberShelf 四种检索模式")
     parser.add_argument("--username", default="demo")
-    parser.add_argument("--output", type=Path, default=config["EXPERIMENT_PATH"] / "search.json")
+    parser.add_argument("--output", type=Path, default=config["EXPERIMENT_PATH"] / "search-catalog.json")
     args = parser.parse_args()
     cases = json.loads((ROOT / "datasets" / "search_queries.json").read_text(encoding="utf-8"))
     result = run(config, args.username, cases)

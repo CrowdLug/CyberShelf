@@ -1,0 +1,6064 @@
+{
+  "dataset": "CyberShelf curated demo corpus",
+  "corpus_items": 48,
+  "query_count": 48,
+  "python_version": "3.11.9",
+  "sqlite_version": "3.45.1",
+  "model": "bge-large-zh-v1.5",
+  "document_format": 2,
+  "query_instruction": "为这个句子生成表示以用于检索相关文章：",
+  "device": "cpu",
+  "random_seed": 20261117,
+  "top_k": 5,
+  "method": "每个查询每种模式测量一次，预热后固定种子乱序。语义与混合模式共享查询向量缓存，时延包含缓存命中和未命中两种请求，以及检索和 SQLite 回表时间。人工标注来自单份演示语料。",
+  "metrics": {
+    "exact": {
+      "queries": 48,
+      "recall_at_5": 0.25,
+      "mrr_at_5": 0.25,
+      "median_ms": 0.10325000000000001,
+      "p95_ms": 0.1367
+    },
+    "keyword": {
+      "queries": 48,
+      "recall_at_5": 0.8923611111111112,
+      "mrr_at_5": 0.8784722222222222,
+      "median_ms": 0.26815,
+      "p95_ms": 0.5513
+    },
+    "semantic": {
+      "queries": 48,
+      "recall_at_5": 0.9756944444444444,
+      "mrr_at_5": 0.9756944444444444,
+      "median_ms": 205.29590000000002,
+      "p95_ms": 287.4049
+    },
+    "hybrid": {
+      "queries": 48,
+      "recall_at_5": 0.9652777777777778,
+      "mrr_at_5": 0.9722222222222222,
+      "median_ms": 265.6675,
+      "p95_ms": 298.5373
+    }
+  },
+  "groups": {
+    "关键词强匹配": {
+      "exact": {
+        "queries": 12,
+        "recall_at_5": 1.0,
+        "mrr_at_5": 1.0,
+        "median_ms": 0.11815,
+        "p95_ms": 0.14
+      },
+      "keyword": {
+        "queries": 12,
+        "recall_at_5": 1.0,
+        "mrr_at_5": 1.0,
+        "median_ms": 0.14150000000000001,
+        "p95_ms": 0.2488
+      },
+      "semantic": {
+        "queries": 12,
+        "recall_at_5": 1.0,
+        "mrr_at_5": 1.0,
+        "median_ms": 203.46015,
+        "p95_ms": 289.3043
+      },
+      "hybrid": {
+        "queries": 12,
+        "recall_at_5": 1.0,
+        "mrr_at_5": 1.0,
+        "median_ms": 265.15815,
+        "p95_ms": 292.1049
+      }
+    },
+    "语义相关、词面较弱": {
+      "exact": {
+        "queries": 12,
+        "recall_at_5": 0.0,
+        "mrr_at_5": 0.0,
+        "median_ms": 0.10439999999999999,
+        "p95_ms": 0.1759
+      },
+      "keyword": {
+        "queries": 12,
+        "recall_at_5": 0.7083333333333334,
+        "mrr_at_5": 0.6111111111111112,
+        "median_ms": 0.35225,
+        "p95_ms": 0.5672
+      },
+      "semantic": {
+        "queries": 12,
+        "recall_at_5": 1.0,
+        "mrr_at_5": 1.0,
+        "median_ms": 236.9108,
+        "p95_ms": 303.0694
+      },
+      "hybrid": {
+        "queries": 12,
+        "recall_at_5": 0.9583333333333334,
+        "mrr_at_5": 0.9444444444444444,
+        "median_ms": 237.75109999999998,
+        "p95_ms": 302.7157
+      }
+    },
+    "关键词与语义混合": {
+      "exact": {
+        "queries": 12,
+        "recall_at_5": 0.0,
+        "mrr_at_5": 0.0,
+        "median_ms": 0.1031,
+        "p95_ms": 0.1291
+      },
+      "keyword": {
+        "queries": 12,
+        "recall_at_5": 0.8611111111111112,
+        "mrr_at_5": 0.9027777777777778,
+        "median_ms": 0.2773,
+        "p95_ms": 0.4143
+      },
+      "semantic": {
+        "queries": 12,
+        "recall_at_5": 0.9027777777777778,
+        "mrr_at_5": 0.9444444444444444,
+        "median_ms": 205.29590000000002,
+        "p95_ms": 287.4049
+      },
+      "hybrid": {
+        "queries": 12,
+        "recall_at_5": 0.9027777777777778,
+        "mrr_at_5": 0.9444444444444444,
+        "median_ms": 271.361,
+        "p95_ms": 290.1085
+      }
+    },
+    "馆藏字段组合": {
+      "exact": {
+        "queries": 12,
+        "recall_at_5": 0.0,
+        "mrr_at_5": 0.0,
+        "median_ms": 0.0985,
+        "p95_ms": 0.1162
+      },
+      "keyword": {
+        "queries": 12,
+        "recall_at_5": 1.0,
+        "mrr_at_5": 1.0,
+        "median_ms": 0.30485,
+        "p95_ms": 0.4717
+      },
+      "semantic": {
+        "queries": 12,
+        "recall_at_5": 1.0,
+        "mrr_at_5": 0.9583333333333334,
+        "median_ms": 256.5258,
+        "p95_ms": 287.0129
+      },
+      "hybrid": {
+        "queries": 12,
+        "recall_at_5": 1.0,
+        "mrr_at_5": 1.0,
+        "median_ms": 205.0854,
+        "p95_ms": 298.5373
+      }
+    }
+  },
+  "results": [
+    {
+      "group": "关键词与语义混合",
+      "query": "侦探 豪宅死因和多次不一致的说法",
+      "relevant": [
+        "利刃出鞘"
+      ],
+      "mode": "exact",
+      "relevant_ids": [
+        45
+      ],
+      "retrieved": [],
+      "recall_at_5": 0.0,
+      "mrr_at_5": 0.0,
+      "latency_ms": 0.1045
+    },
+    {
+      "group": "语义相关、词面较弱",
+      "query": "主角被科技构造的假现实包围，后来才醒悟",
+      "relevant": [
+        "黑客帝国",
+        "楚门的世界"
+      ],
+      "mode": "hybrid",
+      "relevant_ids": [
+        4,
+        39
+      ],
+      "retrieved": [
+        {
+          "id": 4,
+          "title": "黑客帝国"
+        },
+        {
+          "id": 3,
+          "title": "神经漫游者"
+        },
+        {
+          "id": 39,
+          "title": "楚门的世界"
+        },
+        {
+          "id": 6,
+          "title": "她"
+        },
+        {
+          "id": 41,
+          "title": "美丽新世界"
+        }
+      ],
+      "recall_at_5": 1.0,
+      "mrr_at_5": 1.0,
+      "latency_ms": 290.4389
+    },
+    {
+      "group": "语义相关、词面较弱",
+      "query": "想看不断重来同一天并学会善待身边人的作品",
+      "relevant": [
+        "土拨鼠之日"
+      ],
+      "mode": "exact",
+      "relevant_ids": [
+        15
+      ],
+      "retrieved": [],
+      "recall_at_5": 0.0,
+      "mrr_at_5": 0.0,
+      "latency_ms": 0.1134
+    },
+    {
+      "group": "语义相关、词面较弱",
+      "query": "想看不断重来同一天并学会善待身边人的作品",
+      "relevant": [
+        "土拨鼠之日"
+      ],
+      "mode": "semantic",
+      "relevant_ids": [
+        15
+      ],
+      "retrieved": [
+        {
+          "id": 15,
+          "title": "土拨鼠之日"
+        },
+        {
+          "id": 38,
+          "title": "克拉拉与太阳"
+        },
+        {
+          "id": 20,
+          "title": "海街日记"
+        },
+        {
+          "id": 19,
+          "title": "小森林"
+        },
+        {
+          "id": 44,
+          "title": "嫌疑人X的献身"
+        }
+      ],
+      "recall_at_5": 1.0,
+      "mrr_at_5": 1.0,
+      "latency_ms": 269.1963
+    },
+    {
+      "group": "关键词强匹配",
+      "query": "Kind of Blue",
+      "relevant": [
+        "Kind of Blue"
+      ],
+      "mode": "semantic",
+      "relevant_ids": [
+        26
+      ],
+      "retrieved": [
+        {
+          "id": 26,
+          "title": "Kind of Blue"
+        },
+        {
+          "id": 25,
+          "title": "Music for Airports"
+        },
+        {
+          "id": 27,
+          "title": "Merry Christmas Mr. Lawrence"
+        },
+        {
+          "id": 29,
+          "title": "银翼杀手原声带"
+        },
+        {
+          "id": 28,
+          "title": "千与千寻原声带"
+        }
+      ],
+      "recall_at_5": 1.0,
+      "mrr_at_5": 1.0,
+      "latency_ms": 289.3043
+    },
+    {
+      "group": "关键词强匹配",
+      "query": "Kind of Blue",
+      "relevant": [
+        "Kind of Blue"
+      ],
+      "mode": "keyword",
+      "relevant_ids": [
+        26
+      ],
+      "retrieved": [
+        {
+          "id": 26,
+          "title": "Kind of Blue"
+        }
+      ],
+      "recall_at_5": 1.0,
+      "mrr_at_5": 1.0,
+      "latency_ms": 0.1987
+    },
+    {
+      "group": "语义相关、词面较弱",
+      "query": "公民一直被注视，连过去也能被权力重写",
+      "relevant": [
+        "一九八四"
+      ],
+      "mode": "keyword",
+      "relevant_ids": [
+        37
+      ],
+      "retrieved": [
+        {
+          "id": 39,
+          "title": "楚门的世界"
+        },
+        {
+          "id": 10,
+          "title": "索拉里斯星"
+        },
+        {
+          "id": 11,
+          "title": "火星救援"
+        },
+        {
+          "id": 4,
+          "title": "黑客帝国"
+        },
+        {
+          "id": 48,
+          "title": "无人生还"
+        }
+      ],
+      "recall_at_5": 0.0,
+      "mrr_at_5": 0.0,
+      "latency_ms": 0.3872
+    },
+    {
+      "group": "关键词与语义混合",
+      "query": "仿生人 身份认同与城市孤独",
+      "relevant": [
+        "银翼杀手2049",
+        "攻壳机动队",
+        "赛博朋克2077"
+      ],
+      "mode": "keyword",
+      "relevant_ids": [
+        1,
+        2,
+        5
+      ],
+      "retrieved": [
+        {
+          "id": 38,
+          "title": "克拉拉与太阳"
+        },
+        {
+          "id": 5,
+          "title": "赛博朋克2077"
+        },
+        {
+          "id": 6,
+          "title": "她"
+        },
+        {
+          "id": 24,
+          "title": "瓦尔登湖"
+        },
+        {
+          "id": 29,
+          "title": "银翼杀手原声带"
+        }
+      ],
+      "recall_at_5": 0.3333333333333333,
+      "mrr_at_5": 0.5,
+      "latency_ms": 0.2661
+    },
+    {
+      "group": "关键词与语义混合",
+      "query": "爵士 想要轻松克制的即兴专辑",
+      "relevant": [
+        "Kind of Blue"
+      ],
+      "mode": "semantic",
+      "relevant_ids": [
+        26
+      ],
+      "retrieved": [
+        {
+          "id": 26,
+          "title": "Kind of Blue"
+        },
+        {
+          "id": 30,
+          "title": "Discovery"
+        },
+        {
+          "id": 29,
+          "title": "银翼杀手原声带"
+        },
+        {
+          "id": 25,
+          "title": "Music for Airports"
+        },
+        {
+          "id": 27,
+          "title": "Merry Christmas Mr. Lawrence"
+        }
+      ],
+      "recall_at_5": 1.0,
+      "mrr_at_5": 1.0,
+      "latency_ms": 287.4049
+    },
+    {
+      "group": "语义相关、词面较弱",
+      "query": "公民一直被注视，连过去也能被权力重写",
+      "relevant": [
+        "一九八四"
+      ],
+      "mode": "exact",
+      "relevant_ids": [
+        37
+      ],
+      "retrieved": [],
+      "recall_at_5": 0.0,
+      "mrr_at_5": 0.0,
+      "latency_ms": 0.1181
+    },
+    {
+      "group": "馆藏字段组合",
+      "query": "诺兰在2000年拍的电影",
+      "relevant": [
+        "记忆碎片"
+      ],
+      "mode": "keyword",
+      "relevant_ids": [
+        13
+      ],
+      "retrieved": [
+        {
+          "id": 13,
+          "title": "记忆碎片"
+        },
+        {
+          "id": 27,
+          "title": "Merry Christmas Mr. Lawrence"
+        },
+        {
+          "id": 28,
+          "title": "千与千寻原声带"
+        },
+        {
+          "id": 1,
+          "title": "银翼杀手2049"
+        },
+        {
+          "id": 7,
+          "title": "星际穿越"
+        }
+      ],
+      "recall_at_5": 1.0,
+      "mrr_at_5": 1.0,
+      "latency_ms": 0.3805
+    },
+    {
+      "group": "关键词强匹配",
+      "query": "Redis 有序集合",
+      "relevant": [
+        "Redis 有序集合"
+      ],
+      "mode": "hybrid",
+      "relevant_ids": [
+        36
+      ],
+      "retrieved": [
+        {
+          "id": 36,
+          "title": "Redis 有序集合"
+        },
+        {
+          "id": 31,
+          "title": "数据密集型应用系统设计"
+        },
+        {
+          "id": 33,
+          "title": "FTS5 全文索引"
+        },
+        {
+          "id": 35,
+          "title": "RRF 排名融合"
+        },
+        {
+          "id": 16,
+          "title": "源代码"
+        }
+      ],
+      "recall_at_5": 1.0,
+      "mrr_at_5": 1.0,
+      "latency_ms": 292.1049
+    },
+    {
+      "group": "关键词与语义混合",
+      "query": "音乐 合成器 雨夜霓虹的声音",
+      "relevant": [
+        "银翼杀手原声带"
+      ],
+      "mode": "semantic",
+      "relevant_ids": [
+        29
+      ],
+      "retrieved": [
+        {
+          "id": 29,
+          "title": "银翼杀手原声带"
+        },
+        {
+          "id": 30,
+          "title": "Discovery"
+        },
+        {
+          "id": 25,
+          "title": "Music for Airports"
+        },
+        {
+          "id": 28,
+          "title": "千与千寻原声带"
+        },
+        {
+          "id": 27,
+          "title": "Merry Christmas Mr. Lawrence"
+        }
+      ],
+      "recall_at_5": 1.0,
+      "mrr_at_5": 1.0,
+      "latency_ms": 258.3598
+    },
+    {
+      "group": "关键词强匹配",
+      "query": "盗梦空间",
+      "relevant": [
+        "盗梦空间"
+      ],
+      "mode": "exact",
+      "relevant_ids": [
+        14
+      ],
+      "retrieved": [
+        {
+          "id": 14,
+          "title": "盗梦空间"
+        }
+      ],
+      "recall_at_5": 1.0,
+      "mrr_at_5": 1.0,
+      "latency_ms": 0.1272
+    },
+    {
+      "group": "关键词与语义混合",
+      "query": "法庭证据 想看质疑证言和纠正偏见的故事",
+      "relevant": [
+        "十二怒汉",
+        "逆转裁判"
+      ],
+      "mode": "exact",
+      "relevant_ids": [
+        40,
+        47
+      ],
+      "retrieved": [],
+      "recall_at_5": 0.0,
+      "mrr_at_5": 0.0,
+      "latency_ms": 0.0601
+    },
+    {
+      "group": "馆藏字段组合",
+      "query": "想听久石让创作的管弦乐配乐",
+      "relevant": [
+        "千与千寻原声带"
+      ],
+      "mode": "exact",
+      "relevant_ids": [
+        28
+      ],
+      "retrieved": [],
+      "recall_at_5": 0.0,
+      "mrr_at_5": 0.0,
+      "latency_ms": 0.0484
+    },
+    {
+      "group": "关键词强匹配",
+      "query": "海街日记",
+      "relevant": [
+        "海街日记"
+      ],
+      "mode": "exact",
+      "relevant_ids": [
+        20
+      ],
+      "retrieved": [
+        {
+          "id": 20,
+          "title": "海街日记"
+        }
+      ],
+      "recall_at_5": 1.0,
+      "mrr_at_5": 1.0,
+      "latency_ms": 0.0546
+    },
+    {
+      "group": "关键词强匹配",
+      "query": "盗梦空间",
+      "relevant": [
+        "盗梦空间"
+      ],
+      "mode": "keyword",
+      "relevant_ids": [
+        14
+      ],
+      "retrieved": [
+        {
+          "id": 14,
+          "title": "盗梦空间"
+        },
+        {
+          "id": 3,
+          "title": "神经漫游者"
+        },
+        {
+          "id": 10,
+          "title": "索拉里斯星"
+        }
+      ],
+      "recall_at_5": 1.0,
+      "mrr_at_5": 1.0,
+      "latency_ms": 0.1697
+    },
+    {
+      "group": "关键词与语义混合",
+      "query": "SQLite 想查少访问数据页的索引方案",
+      "relevant": [
+        "SQLite 查询规划器"
+      ],
+      "mode": "semantic",
+      "relevant_ids": [
+        32
+      ],
+      "retrieved": [
+        {
+          "id": 32,
+          "title": "SQLite 查询规划器"
+        },
+        {
+          "id": 33,
+          "title": "FTS5 全文索引"
+        },
+        {
+          "id": 31,
+          "title": "数据密集型应用系统设计"
+        },
+        {
+          "id": 36,
+          "title": "Redis 有序集合"
+        },
+        {
+          "id": 35,
+          "title": "RRF 排名融合"
+        }
+      ],
+      "recall_at_5": 1.0,
+      "mrr_at_5": 1.0,
+      "latency_ms": 269.4242
+    },
+    {
+      "group": "关键词强匹配",
+      "query": "海街日记",
+      "relevant": [
+        "海街日记"
+      ],
+      "mode": "semantic",
+      "relevant_ids": [
+        20
+      ],
+      "retrieved": [
+        {
+          "id": 20,
+          "title": "海街日记"
+        },
+        {
+          "id": 15,
+          "title": "土拨鼠之日"
+        },
+        {
+          "id": 46,
+          "title": "十二宫"
+        },
+        {
+          "id": 13,
+          "title": "记忆碎片"
+        },
+        {
+          "id": 23,
+          "title": "岁月的童话"
+        }
+      ],
+      "recall_at_5": 1.0,
+      "mrr_at_5": 1.0,
+      "latency_ms": 285.8541
+    },
+    {
+      "group": "馆藏字段组合",
+      "query": "诺兰在2000年拍的电影",
+      "relevant": [
+        "记忆碎片"
+      ],
+      "mode": "semantic",
+      "relevant_ids": [
+        13
+      ],
+      "retrieved": [
+        {
+          "id": 13,
+          "title": "记忆碎片"
+        },
+        {
+          "id": 17,
+          "title": "致命魔术"
+        },
+        {
+          "id": 7,
+          "title": "星际穿越"
+        },
+        {
+          "id": 14,
+          "title": "盗梦空间"
+        },
+        {
+          "id": 1,
+          "title": "银翼杀手2049"
+        }
+      ],
+      "recall_at_5": 1.0,
+      "mrr_at_5": 1.0,
+      "latency_ms": 287.0129
+    },
+    {
+      "group": "关键词强匹配",
+      "query": "火星救援",
+      "relevant": [
+        "火星救援"
+      ],
+      "mode": "hybrid",
+      "relevant_ids": [
+        11
+      ],
+      "retrieved": [
+        {
+          "id": 11,
+          "title": "火星救援"
+        },
+        {
+          "id": 16,
+          "title": "源代码"
+        },
+        {
+          "id": 12,
+          "title": "流浪地球"
+        },
+        {
+          "id": 10,
+          "title": "索拉里斯星"
+        },
+        {
+          "id": 7,
+          "title": "星际穿越"
+        }
+      ],
+      "recall_at_5": 1.0,
+      "mrr_at_5": 1.0,
+      "latency_ms": 202.5536
+    },
+    {
+      "group": "语义相关、词面较弱",
+      "query": "有没有让人安静下来专心工作的声音",
+      "relevant": [
+        "Music for Airports"
+      ],
+      "mode": "semantic",
+      "relevant_ids": [
+        25
+      ],
+      "retrieved": [
+        {
+          "id": 25,
+          "title": "Music for Airports"
+        },
+        {
+          "id": 28,
+          "title": "千与千寻原声带"
+        },
+        {
+          "id": 27,
+          "title": "Merry Christmas Mr. Lawrence"
+        },
+        {
+          "id": 29,
+          "title": "银翼杀手原声带"
+        },
+        {
+          "id": 30,
+          "title": "Discovery"
+        }
+      ],
+      "recall_at_5": 1.0,
+      "mrr_at_5": 1.0,
+      "latency_ms": 267.8823
+    },
+    {
+      "group": "关键词强匹配",
+      "query": "SQLite 查询规划器",
+      "relevant": [
+        "SQLite 查询规划器"
+      ],
+      "mode": "exact",
+      "relevant_ids": [
+        32
+      ],
+      "retrieved": [
+        {
+          "id": 32,
+          "title": "SQLite 查询规划器"
+        }
+      ],
+      "recall_at_5": 1.0,
+      "mrr_at_5": 1.0,
+      "latency_ms": 0.1247
+    },
+    {
+      "group": "语义相关、词面较弱",
+      "query": "关于离开都市后用做菜和种地疗愈自己的故事",
+      "relevant": [
+        "小森林",
+        "岁月的童话"
+      ],
+      "mode": "keyword",
+      "relevant_ids": [
+        19,
+        23
+      ],
+      "retrieved": [
+        {
+          "id": 9,
+          "title": "三体"
+        },
+        {
+          "id": 12,
+          "title": "流浪地球"
+        },
+        {
+          "id": 20,
+          "title": "海街日记"
+        },
+        {
+          "id": 5,
+          "title": "赛博朋克2077"
+        },
+        {
+          "id": 8,
+          "title": "降临"
+        }
+      ],
+      "recall_at_5": 0.0,
+      "mrr_at_5": 0.0,
+      "latency_ms": 0.5513
+    },
+    {
+      "group": "关键词与语义混合",
+      "query": "仿生人 身份认同与城市孤独",
+      "relevant": [
+        "银翼杀手2049",
+        "攻壳机动队",
+        "赛博朋克2077"
+      ],
+      "mode": "hybrid",
+      "relevant_ids": [
+        1,
+        2,
+        5
+      ],
+      "retrieved": [
+        {
+          "id": 38,
+          "title": "克拉拉与太阳"
+        },
+        {
+          "id": 6,
+          "title": "她"
+        },
+        {
+          "id": 5,
+          "title": "赛博朋克2077"
+        },
+        {
+          "id": 48,
+          "title": "无人生还"
+        },
+        {
+          "id": 3,
+          "title": "神经漫游者"
+        }
+      ],
+      "recall_at_5": 0.3333333333333333,
+      "mrr_at_5": 0.3333333333333333,
+      "latency_ms": 270.1644
+    },
+    {
+      "group": "语义相关、词面较弱",
+      "query": "父女相隔多年但亲情坚韧的太空故事",
+      "relevant": [
+        "星际穿越"
+      ],
+      "mode": "semantic",
+      "relevant_ids": [
+        7
+      ],
+      "retrieved": [
+        {
+          "id": 7,
+          "title": "星际穿越"
+        },
+        {
+          "id": 11,
+          "title": "火星救援"
+        },
+        {
+          "id": 38,
+          "title": "克拉拉与太阳"
+        },
+        {
+          "id": 6,
+          "title": "她"
+        },
+        {
+          "id": 12,
+          "title": "流浪地球"
+        }
+      ],
+      "recall_at_5": 1.0,
+      "mrr_at_5": 1.0,
+      "latency_ms": 286.4894
+    },
+    {
+      "group": "关键词与语义混合",
+      "query": "火星 单人利用资源等待获救",
+      "relevant": [
+        "火星救援"
+      ],
+      "mode": "exact",
+      "relevant_ids": [
+        11
+      ],
+      "retrieved": [],
+      "recall_at_5": 0.0,
+      "mrr_at_5": 0.0,
+      "latency_ms": 0.1225
+    },
+    {
+      "group": "语义相关、词面较弱",
+      "query": "主角被科技构造的假现实包围，后来才醒悟",
+      "relevant": [
+        "黑客帝国",
+        "楚门的世界"
+      ],
+      "mode": "semantic",
+      "relevant_ids": [
+        4,
+        39
+      ],
+      "retrieved": [
+        {
+          "id": 4,
+          "title": "黑客帝国"
+        },
+        {
+          "id": 3,
+          "title": "神经漫游者"
+        },
+        {
+          "id": 41,
+          "title": "美丽新世界"
+        },
+        {
+          "id": 39,
+          "title": "楚门的世界"
+        },
+        {
+          "id": 6,
+          "title": "她"
+        }
+      ],
+      "recall_at_5": 1.0,
+      "mrr_at_5": 1.0,
+      "latency_ms": 185.6583
+    },
+    {
+      "group": "馆藏字段组合",
+      "query": "宫崎骏八十年代拍的动画片",
+      "relevant": [
+        "龙猫"
+      ],
+      "mode": "semantic",
+      "relevant_ids": [
+        21
+      ],
+      "retrieved": [
+        {
+          "id": 21,
+          "title": "龙猫"
+        },
+        {
+          "id": 23,
+          "title": "岁月的童话"
+        },
+        {
+          "id": 15,
+          "title": "土拨鼠之日"
+        },
+        {
+          "id": 2,
+          "title": "攻壳机动队"
+        },
+        {
+          "id": 30,
+          "title": "Discovery"
+        }
+      ],
+      "recall_at_5": 1.0,
+      "mrr_at_5": 1.0,
+      "latency_ms": 253.9815
+    },
+    {
+      "group": "馆藏字段组合",
+      "query": "阿加莎·克里斯蒂有哪些推理小说",
+      "relevant": [
+        "东方快车谋杀案",
+        "无人生还"
+      ],
+      "mode": "semantic",
+      "relevant_ids": [
+        43,
+        48
+      ],
+      "retrieved": [
+        {
+          "id": 43,
+          "title": "东方快车谋杀案"
+        },
+        {
+          "id": 48,
+          "title": "无人生还"
+        },
+        {
+          "id": 44,
+          "title": "嫌疑人X的献身"
+        },
+        {
+          "id": 6,
+          "title": "她"
+        },
+        {
+          "id": 38,
+          "title": "克拉拉与太阳"
+        }
+      ],
+      "recall_at_5": 1.0,
+      "mrr_at_5": 1.0,
+      "latency_ms": 267.6227
+    },
+    {
+      "group": "关键词与语义混合",
+      "query": "侦探 豪宅死因和多次不一致的说法",
+      "relevant": [
+        "利刃出鞘"
+      ],
+      "mode": "hybrid",
+      "relevant_ids": [
+        45
+      ],
+      "retrieved": [
+        {
+          "id": 45,
+          "title": "利刃出鞘"
+        },
+        {
+          "id": 18,
+          "title": "奥伯拉丁的回归"
+        },
+        {
+          "id": 43,
+          "title": "东方快车谋杀案"
+        },
+        {
+          "id": 16,
+          "title": "源代码"
+        },
+        {
+          "id": 40,
+          "title": "十二怒汉"
+        }
+      ],
+      "recall_at_5": 1.0,
+      "mrr_at_5": 1.0,
+      "latency_ms": 272.4868
+    },
+    {
+      "group": "关键词强匹配",
+      "query": "请出示证件",
+      "relevant": [
+        "请出示证件"
+      ],
+      "mode": "hybrid",
+      "relevant_ids": [
+        42
+      ],
+      "retrieved": [
+        {
+          "id": 42,
+          "title": "请出示证件"
+        },
+        {
+          "id": 47,
+          "title": "逆转裁判"
+        },
+        {
+          "id": 13,
+          "title": "记忆碎片"
+        },
+        {
+          "id": 16,
+          "title": "源代码"
+        },
+        {
+          "id": 34,
+          "title": "事务发件箱模式"
+        }
+      ],
+      "recall_at_5": 1.0,
+      "mrr_at_5": 1.0,
+      "latency_ms": 278.0761
+    },
+    {
+      "group": "关键词强匹配",
+      "query": "克拉拉与太阳",
+      "relevant": [
+        "克拉拉与太阳"
+      ],
+      "mode": "hybrid",
+      "relevant_ids": [
+        38
+      ],
+      "retrieved": [
+        {
+          "id": 38,
+          "title": "克拉拉与太阳"
+        },
+        {
+          "id": 30,
+          "title": "Discovery"
+        },
+        {
+          "id": 12,
+          "title": "流浪地球"
+        },
+        {
+          "id": 10,
+          "title": "索拉里斯星"
+        },
+        {
+          "id": 46,
+          "title": "十二宫"
+        }
+      ],
+      "recall_at_5": 1.0,
+      "mrr_at_5": 1.0,
+      "latency_ms": 271.6053
+    },
+    {
+      "group": "关键词强匹配",
+      "query": "请出示证件",
+      "relevant": [
+        "请出示证件"
+      ],
+      "mode": "exact",
+      "relevant_ids": [
+        42
+      ],
+      "retrieved": [
+        {
+          "id": 42,
+          "title": "请出示证件"
+        }
+      ],
+      "recall_at_5": 1.0,
+      "mrr_at_5": 1.0,
+      "latency_ms": 0.111
+    },
+    {
+      "group": "关键词强匹配",
+      "query": "银翼杀手2049",
+      "relevant": [
+        "银翼杀手2049"
+      ],
+      "mode": "semantic",
+      "relevant_ids": [
+        1
+      ],
+      "retrieved": [
+        {
+          "id": 1,
+          "title": "银翼杀手2049"
+        },
+        {
+          "id": 29,
+          "title": "银翼杀手原声带"
+        },
+        {
+          "id": 45,
+          "title": "利刃出鞘"
+        },
+        {
+          "id": 16,
+          "title": "源代码"
+        },
+        {
+          "id": 40,
+          "title": "十二怒汉"
+        }
+      ],
+      "recall_at_5": 1.0,
+      "mrr_at_5": 1.0,
+      "latency_ms": 254.0769
+    },
+    {
+      "group": "关键词强匹配",
+      "query": "银翼杀手2049",
+      "relevant": [
+        "银翼杀手2049"
+      ],
+      "mode": "hybrid",
+      "relevant_ids": [
+        1
+      ],
+      "retrieved": [
+        {
+          "id": 1,
+          "title": "银翼杀手2049"
+        },
+        {
+          "id": 29,
+          "title": "银翼杀手原声带"
+        },
+        {
+          "id": 45,
+          "title": "利刃出鞘"
+        },
+        {
+          "id": 16,
+          "title": "源代码"
+        },
+        {
+          "id": 40,
+          "title": "十二怒汉"
+        }
+      ],
+      "recall_at_5": 1.0,
+      "mrr_at_5": 1.0,
+      "latency_ms": 206.0442
+    },
+    {
+      "group": "馆藏字段组合",
+      "query": "阿加莎·克里斯蒂有哪些推理小说",
+      "relevant": [
+        "东方快车谋杀案",
+        "无人生还"
+      ],
+      "mode": "keyword",
+      "relevant_ids": [
+        43,
+        48
+      ],
+      "retrieved": [
+        {
+          "id": 48,
+          "title": "无人生还"
+        },
+        {
+          "id": 43,
+          "title": "东方快车谋杀案"
+        },
+        {
+          "id": 45,
+          "title": "利刃出鞘"
+        },
+        {
+          "id": 13,
+          "title": "记忆碎片"
+        },
+        {
+          "id": 17,
+          "title": "致命魔术"
+        }
+      ],
+      "recall_at_5": 1.0,
+      "mrr_at_5": 1.0,
+      "latency_ms": 0.3808
+    },
+    {
+      "group": "关键词与语义混合",
+      "query": "宇宙文明 故事里如何与外星来客沟通",
+      "relevant": [
+        "降临",
+        "三体"
+      ],
+      "mode": "keyword",
+      "relevant_ids": [
+        8,
+        9
+      ],
+      "retrieved": [
+        {
+          "id": 9,
+          "title": "三体"
+        },
+        {
+          "id": 8,
+          "title": "降临"
+        },
+        {
+          "id": 10,
+          "title": "索拉里斯星"
+        },
+        {
+          "id": 37,
+          "title": "一九八四"
+        },
+        {
+          "id": 20,
+          "title": "海街日记"
+        }
+      ],
+      "recall_at_5": 1.0,
+      "mrr_at_5": 1.0,
+      "latency_ms": 0.3783
+    },
+    {
+      "group": "关键词与语义混合",
+      "query": "事务 如何在服务断开后继续处理已提交事件",
+      "relevant": [
+        "事务发件箱模式",
+        "数据密集型应用系统设计"
+      ],
+      "mode": "keyword",
+      "relevant_ids": [
+        31,
+        34
+      ],
+      "retrieved": [
+        {
+          "id": 34,
+          "title": "事务发件箱模式"
+        },
+        {
+          "id": 31,
+          "title": "数据密集型应用系统设计"
+        },
+        {
+          "id": 15,
+          "title": "土拨鼠之日"
+        },
+        {
+          "id": 9,
+          "title": "三体"
+        },
+        {
+          "id": 40,
+          "title": "十二怒汉"
+        }
+      ],
+      "recall_at_5": 1.0,
+      "mrr_at_5": 1.0,
+      "latency_ms": 0.4143
+    },
+    {
+      "group": "关键词与语义混合",
+      "query": "火星 单人利用资源等待获救",
+      "relevant": [
+        "火星救援"
+      ],
+      "mode": "hybrid",
+      "relevant_ids": [
+        11
+      ],
+      "retrieved": [
+        {
+          "id": 11,
+          "title": "火星救援"
+        },
+        {
+          "id": 7,
+          "title": "星际穿越"
+        },
+        {
+          "id": 16,
+          "title": "源代码"
+        },
+        {
+          "id": 38,
+          "title": "克拉拉与太阳"
+        },
+        {
+          "id": 12,
+          "title": "流浪地球"
+        }
+      ],
+      "recall_at_5": 1.0,
+      "mrr_at_5": 1.0,
+      "latency_ms": 285.4346
+    },
+    {
+      "group": "关键词强匹配",
+      "query": "Redis 有序集合",
+      "relevant": [
+        "Redis 有序集合"
+      ],
+      "mode": "keyword",
+      "relevant_ids": [
+        36
+      ],
+      "retrieved": [
+        {
+          "id": 36,
+          "title": "Redis 有序集合"
+        }
+      ],
+      "recall_at_5": 1.0,
+      "mrr_at_5": 1.0,
+      "latency_ms": 0.0812
+    },
+    {
+      "group": "语义相关、词面较弱",
+      "query": "人能否和不会衰老的智能伴侣建立感情",
+      "relevant": [
+        "她",
+        "克拉拉与太阳"
+      ],
+      "mode": "keyword",
+      "relevant_ids": [
+        6,
+        38
+      ],
+      "retrieved": [
+        {
+          "id": 3,
+          "title": "神经漫游者"
+        },
+        {
+          "id": 6,
+          "title": "她"
+        },
+        {
+          "id": 24,
+          "title": "瓦尔登湖"
+        },
+        {
+          "id": 40,
+          "title": "十二怒汉"
+        },
+        {
+          "id": 38,
+          "title": "克拉拉与太阳"
+        }
+      ],
+      "recall_at_5": 1.0,
+      "mrr_at_5": 0.5,
+      "latency_ms": 0.3299
+    },
+    {
+      "group": "关键词与语义混合",
+      "query": "乡村 女孩以田园日常整理自己的情绪",
+      "relevant": [
+        "小森林",
+        "岁月的童话"
+      ],
+      "mode": "hybrid",
+      "relevant_ids": [
+        19,
+        23
+      ],
+      "retrieved": [
+        {
+          "id": 19,
+          "title": "小森林"
+        },
+        {
+          "id": 23,
+          "title": "岁月的童话"
+        },
+        {
+          "id": 22,
+          "title": "摇曳露营"
+        },
+        {
+          "id": 24,
+          "title": "瓦尔登湖"
+        },
+        {
+          "id": 21,
+          "title": "龙猫"
+        }
+      ],
+      "recall_at_5": 1.0,
+      "mrr_at_5": 1.0,
+      "latency_ms": 270.2352
+    },
+    {
+      "group": "馆藏字段组合",
+      "query": "想听久石让创作的管弦乐配乐",
+      "relevant": [
+        "千与千寻原声带"
+      ],
+      "mode": "keyword",
+      "relevant_ids": [
+        28
+      ],
+      "retrieved": [
+        {
+          "id": 28,
+          "title": "千与千寻原声带"
+        },
+        {
+          "id": 23,
+          "title": "岁月的童话"
+        },
+        {
+          "id": 27,
+          "title": "Merry Christmas Mr. Lawrence"
+        },
+        {
+          "id": 29,
+          "title": "银翼杀手原声带"
+        },
+        {
+          "id": 7,
+          "title": "星际穿越"
+        }
+      ],
+      "recall_at_5": 1.0,
+      "mrr_at_5": 1.0,
+      "latency_ms": 0.3479
+    },
+    {
+      "group": "馆藏字段组合",
+      "query": "丹尼斯·维伦纽瓦拍的有关外星语言的片子",
+      "relevant": [
+        "降临"
+      ],
+      "mode": "exact",
+      "relevant_ids": [
+        8
+      ],
+      "retrieved": [],
+      "recall_at_5": 0.0,
+      "mrr_at_5": 0.0,
+      "latency_ms": 0.1008
+    },
+    {
+      "group": "关键词与语义混合",
+      "query": "时间 谋杀线索和记忆不能相信",
+      "relevant": [
+        "记忆碎片",
+        "奥伯拉丁的回归"
+      ],
+      "mode": "hybrid",
+      "relevant_ids": [
+        13,
+        18
+      ],
+      "retrieved": [
+        {
+          "id": 13,
+          "title": "记忆碎片"
+        },
+        {
+          "id": 46,
+          "title": "十二宫"
+        },
+        {
+          "id": 16,
+          "title": "源代码"
+        },
+        {
+          "id": 43,
+          "title": "东方快车谋杀案"
+        },
+        {
+          "id": 14,
+          "title": "盗梦空间"
+        }
+      ],
+      "recall_at_5": 0.5,
+      "mrr_at_5": 1.0,
+      "latency_ms": 268.7451
+    },
+    {
+      "group": "语义相关、词面较弱",
+      "query": "人能否和不会衰老的智能伴侣建立感情",
+      "relevant": [
+        "她",
+        "克拉拉与太阳"
+      ],
+      "mode": "exact",
+      "relevant_ids": [
+        6,
+        38
+      ],
+      "retrieved": [],
+      "recall_at_5": 0.0,
+      "mrr_at_5": 0.0,
+      "latency_ms": 0.1093
+    },
+    {
+      "group": "关键词强匹配",
+      "query": "盗梦空间",
+      "relevant": [
+        "盗梦空间"
+      ],
+      "mode": "hybrid",
+      "relevant_ids": [
+        14
+      ],
+      "retrieved": [
+        {
+          "id": 14,
+          "title": "盗梦空间"
+        },
+        {
+          "id": 10,
+          "title": "索拉里斯星"
+        },
+        {
+          "id": 3,
+          "title": "神经漫游者"
+        },
+        {
+          "id": 46,
+          "title": "十二宫"
+        },
+        {
+          "id": 7,
+          "title": "星际穿越"
+        }
+      ],
+      "recall_at_5": 1.0,
+      "mrr_at_5": 1.0,
+      "latency_ms": 280.4684
+    },
+    {
+      "group": "关键词强匹配",
+      "query": "致命魔术",
+      "relevant": [
+        "致命魔术"
+      ],
+      "mode": "semantic",
+      "relevant_ids": [
+        17
+      ],
+      "retrieved": [
+        {
+          "id": 17,
+          "title": "致命魔术"
+        },
+        {
+          "id": 46,
+          "title": "十二宫"
+        },
+        {
+          "id": 16,
+          "title": "源代码"
+        },
+        {
+          "id": 14,
+          "title": "盗梦空间"
+        },
+        {
+          "id": 8,
+          "title": "降临"
+        }
+      ],
+      "recall_at_5": 1.0,
+      "mrr_at_5": 1.0,
+      "latency_ms": 260.7194
+    },
+    {
+      "group": "关键词强匹配",
+      "query": "Kind of Blue",
+      "relevant": [
+        "Kind of Blue"
+      ],
+      "mode": "exact",
+      "relevant_ids": [
+        26
+      ],
+      "retrieved": [
+        {
+          "id": 26,
+          "title": "Kind of Blue"
+        }
+      ],
+      "recall_at_5": 1.0,
+      "mrr_at_5": 1.0,
+      "latency_ms": 0.1367
+    },
+    {
+      "group": "语义相关、词面较弱",
+      "query": "想看适合下饭的户外番",
+      "relevant": [
+        "摇曳露营"
+      ],
+      "mode": "exact",
+      "relevant_ids": [
+        22
+      ],
+      "retrieved": [],
+      "recall_at_5": 0.0,
+      "mrr_at_5": 0.0,
+      "latency_ms": 0.0616
+    },
+    {
+      "group": "馆藏字段组合",
+      "query": "乔治·奥威尔写的反乌托邦小说",
+      "relevant": [
+        "一九八四"
+      ],
+      "mode": "hybrid",
+      "relevant_ids": [
+        37
+      ],
+      "retrieved": [
+        {
+          "id": 37,
+          "title": "一九八四"
+        },
+        {
+          "id": 41,
+          "title": "美丽新世界"
+        },
+        {
+          "id": 3,
+          "title": "神经漫游者"
+        },
+        {
+          "id": 48,
+          "title": "无人生还"
+        },
+        {
+          "id": 39,
+          "title": "楚门的世界"
+        }
+      ],
+      "recall_at_5": 1.0,
+      "mrr_at_5": 1.0,
+      "latency_ms": 262.5899
+    },
+    {
+      "group": "馆藏字段组合",
+      "query": "诺兰在2000年拍的电影",
+      "relevant": [
+        "记忆碎片"
+      ],
+      "mode": "hybrid",
+      "relevant_ids": [
+        13
+      ],
+      "retrieved": [
+        {
+          "id": 13,
+          "title": "记忆碎片"
+        },
+        {
+          "id": 17,
+          "title": "致命魔术"
+        },
+        {
+          "id": 7,
+          "title": "星际穿越"
+        },
+        {
+          "id": 1,
+          "title": "银翼杀手2049"
+        },
+        {
+          "id": 14,
+          "title": "盗梦空间"
+        }
+      ],
+      "recall_at_5": 1.0,
+      "mrr_at_5": 1.0,
+      "latency_ms": 197.4769
+    },
+    {
+      "group": "关键词强匹配",
+      "query": "东方快车谋杀案",
+      "relevant": [
+        "东方快车谋杀案"
+      ],
+      "mode": "keyword",
+      "relevant_ids": [
+        43
+      ],
+      "retrieved": [
+        {
+          "id": 43,
+          "title": "东方快车谋杀案"
+        }
+      ],
+      "recall_at_5": 1.0,
+      "mrr_at_5": 1.0,
+      "latency_ms": 0.1799
+    },
+    {
+      "group": "语义相关、词面较弱",
+      "query": "父女相隔多年但亲情坚韧的太空故事",
+      "relevant": [
+        "星际穿越"
+      ],
+      "mode": "keyword",
+      "relevant_ids": [
+        7
+      ],
+      "retrieved": [
+        {
+          "id": 7,
+          "title": "星际穿越"
+        },
+        {
+          "id": 20,
+          "title": "海街日记"
+        },
+        {
+          "id": 9,
+          "title": "三体"
+        },
+        {
+          "id": 23,
+          "title": "岁月的童话"
+        },
+        {
+          "id": 19,
+          "title": "小森林"
+        }
+      ],
+      "recall_at_5": 1.0,
+      "mrr_at_5": 1.0,
+      "latency_ms": 0.3188
+    },
+    {
+      "group": "语义相关、词面较弱",
+      "query": "一群人被隔绝在封闭地点，有人开始接连遇害",
+      "relevant": [
+        "无人生还",
+        "东方快车谋杀案"
+      ],
+      "mode": "hybrid",
+      "relevant_ids": [
+        43,
+        48
+      ],
+      "retrieved": [
+        {
+          "id": 48,
+          "title": "无人生还"
+        },
+        {
+          "id": 16,
+          "title": "源代码"
+        },
+        {
+          "id": 37,
+          "title": "一九八四"
+        },
+        {
+          "id": 40,
+          "title": "十二怒汉"
+        },
+        {
+          "id": 3,
+          "title": "神经漫游者"
+        }
+      ],
+      "recall_at_5": 0.5,
+      "mrr_at_5": 1.0,
+      "latency_ms": 302.7157
+    },
+    {
+      "group": "馆藏字段组合",
+      "query": "乔治·奥威尔写的反乌托邦小说",
+      "relevant": [
+        "一九八四"
+      ],
+      "mode": "exact",
+      "relevant_ids": [
+        37
+      ],
+      "retrieved": [],
+      "recall_at_5": 0.0,
+      "mrr_at_5": 0.0,
+      "latency_ms": 0.1087
+    },
+    {
+      "group": "馆藏字段组合",
+      "query": "卡普空出品的法庭游戏",
+      "relevant": [
+        "逆转裁判"
+      ],
+      "mode": "exact",
+      "relevant_ids": [
+        47
+      ],
+      "retrieved": [],
+      "recall_at_5": 0.0,
+      "mrr_at_5": 0.0,
+      "latency_ms": 0.0569
+    },
+    {
+      "group": "语义相关、词面较弱",
+      "query": "父女相隔多年但亲情坚韧的太空故事",
+      "relevant": [
+        "星际穿越"
+      ],
+      "mode": "exact",
+      "relevant_ids": [
+        7
+      ],
+      "retrieved": [],
+      "recall_at_5": 0.0,
+      "mrr_at_5": 0.0,
+      "latency_ms": 0.0469
+    },
+    {
+      "group": "关键词与语义混合",
+      "query": "火星 单人利用资源等待获救",
+      "relevant": [
+        "火星救援"
+      ],
+      "mode": "semantic",
+      "relevant_ids": [
+        11
+      ],
+      "retrieved": [
+        {
+          "id": 11,
+          "title": "火星救援"
+        },
+        {
+          "id": 16,
+          "title": "源代码"
+        },
+        {
+          "id": 12,
+          "title": "流浪地球"
+        },
+        {
+          "id": 7,
+          "title": "星际穿越"
+        },
+        {
+          "id": 10,
+          "title": "索拉里斯星"
+        }
+      ],
+      "recall_at_5": 1.0,
+      "mrr_at_5": 1.0,
+      "latency_ms": 212.5301
+    },
+    {
+      "group": "关键词强匹配",
+      "query": "SQLite 查询规划器",
+      "relevant": [
+        "SQLite 查询规划器"
+      ],
+      "mode": "keyword",
+      "relevant_ids": [
+        32
+      ],
+      "retrieved": [
+        {
+          "id": 32,
+          "title": "SQLite 查询规划器"
+        },
+        {
+          "id": 33,
+          "title": "FTS5 全文索引"
+        },
+        {
+          "id": 35,
+          "title": "RRF 排名融合"
+        }
+      ],
+      "recall_at_5": 1.0,
+      "mrr_at_5": 1.0,
+      "latency_ms": 0.2488
+    },
+    {
+      "group": "馆藏字段组合",
+      "query": "卢卡斯·波普做过哪些游戏",
+      "relevant": [
+        "奥伯拉丁的回归",
+        "请出示证件"
+      ],
+      "mode": "exact",
+      "relevant_ids": [
+        18,
+        42
+      ],
+      "retrieved": [],
+      "recall_at_5": 0.0,
+      "mrr_at_5": 0.0,
+      "latency_ms": 0.1033
+    },
+    {
+      "group": "关键词与语义混合",
+      "query": "火星 单人利用资源等待获救",
+      "relevant": [
+        "火星救援"
+      ],
+      "mode": "keyword",
+      "relevant_ids": [
+        11
+      ],
+      "retrieved": [
+        {
+          "id": 11,
+          "title": "火星救援"
+        },
+        {
+          "id": 32,
+          "title": "SQLite 查询规划器"
+        },
+        {
+          "id": 21,
+          "title": "龙猫"
+        },
+        {
+          "id": 38,
+          "title": "克拉拉与太阳"
+        },
+        {
+          "id": 7,
+          "title": "星际穿越"
+        }
+      ],
+      "recall_at_5": 1.0,
+      "mrr_at_5": 1.0,
+      "latency_ms": 0.1648
+    },
+    {
+      "group": "语义相关、词面较弱",
+      "query": "父女相隔多年但亲情坚韧的太空故事",
+      "relevant": [
+        "星际穿越"
+      ],
+      "mode": "hybrid",
+      "relevant_ids": [
+        7
+      ],
+      "retrieved": [
+        {
+          "id": 7,
+          "title": "星际穿越"
+        },
+        {
+          "id": 9,
+          "title": "三体"
+        },
+        {
+          "id": 6,
+          "title": "她"
+        },
+        {
+          "id": 23,
+          "title": "岁月的童话"
+        },
+        {
+          "id": 11,
+          "title": "火星救援"
+        }
+      ],
+      "recall_at_5": 1.0,
+      "mrr_at_5": 1.0,
+      "latency_ms": 200.1881
+    },
+    {
+      "group": "语义相关、词面较弱",
+      "query": "有没有让人安静下来专心工作的声音",
+      "relevant": [
+        "Music for Airports"
+      ],
+      "mode": "exact",
+      "relevant_ids": [
+        25
+      ],
+      "retrieved": [],
+      "recall_at_5": 0.0,
+      "mrr_at_5": 0.0,
+      "latency_ms": 0.0968
+    },
+    {
+      "group": "关键词强匹配",
+      "query": "瓦尔登湖",
+      "relevant": [
+        "瓦尔登湖"
+      ],
+      "mode": "keyword",
+      "relevant_ids": [
+        24
+      ],
+      "retrieved": [
+        {
+          "id": 24,
+          "title": "瓦尔登湖"
+        }
+      ],
+      "recall_at_5": 1.0,
+      "mrr_at_5": 1.0,
+      "latency_ms": 0.1465
+    },
+    {
+      "group": "语义相关、词面较弱",
+      "query": "长期办不下来的悬案，调查者被来信纠缠",
+      "relevant": [
+        "十二宫"
+      ],
+      "mode": "keyword",
+      "relevant_ids": [
+        46
+      ],
+      "retrieved": [
+        {
+          "id": 46,
+          "title": "十二宫"
+        },
+        {
+          "id": 18,
+          "title": "奥伯拉丁的回归"
+        },
+        {
+          "id": 11,
+          "title": "火星救援"
+        },
+        {
+          "id": 48,
+          "title": "无人生还"
+        },
+        {
+          "id": 4,
+          "title": "黑客帝国"
+        }
+      ],
+      "recall_at_5": 1.0,
+      "mrr_at_5": 1.0,
+      "latency_ms": 0.3746
+    },
+    {
+      "group": "关键词强匹配",
+      "query": "海街日记",
+      "relevant": [
+        "海街日记"
+      ],
+      "mode": "keyword",
+      "relevant_ids": [
+        20
+      ],
+      "retrieved": [
+        {
+          "id": 20,
+          "title": "海街日记"
+        },
+        {
+          "id": 17,
+          "title": "致命魔术"
+        }
+      ],
+      "recall_at_5": 1.0,
+      "mrr_at_5": 1.0,
+      "latency_ms": 0.1109
+    },
+    {
+      "group": "关键词与语义混合",
+      "query": "时间 谋杀线索和记忆不能相信",
+      "relevant": [
+        "记忆碎片",
+        "奥伯拉丁的回归"
+      ],
+      "mode": "semantic",
+      "relevant_ids": [
+        13,
+        18
+      ],
+      "retrieved": [
+        {
+          "id": 13,
+          "title": "记忆碎片"
+        },
+        {
+          "id": 16,
+          "title": "源代码"
+        },
+        {
+          "id": 46,
+          "title": "十二宫"
+        },
+        {
+          "id": 14,
+          "title": "盗梦空间"
+        },
+        {
+          "id": 43,
+          "title": "东方快车谋杀案"
+        }
+      ],
+      "recall_at_5": 0.5,
+      "mrr_at_5": 1.0,
+      "latency_ms": 200.1294
+    },
+    {
+      "group": "馆藏字段组合",
+      "query": "卢卡斯·波普做过哪些游戏",
+      "relevant": [
+        "奥伯拉丁的回归",
+        "请出示证件"
+      ],
+      "mode": "keyword",
+      "relevant_ids": [
+        18,
+        42
+      ],
+      "retrieved": [
+        {
+          "id": 42,
+          "title": "请出示证件"
+        },
+        {
+          "id": 18,
+          "title": "奥伯拉丁的回归"
+        }
+      ],
+      "recall_at_5": 1.0,
+      "mrr_at_5": 1.0,
+      "latency_ms": 0.3344
+    },
+    {
+      "group": "关键词与语义混合",
+      "query": "Redis 按实时分数拿最热门的成员",
+      "relevant": [
+        "Redis 有序集合"
+      ],
+      "mode": "exact",
+      "relevant_ids": [
+        36
+      ],
+      "retrieved": [],
+      "recall_at_5": 0.0,
+      "mrr_at_5": 0.0,
+      "latency_ms": 0.1017
+    },
+    {
+      "group": "语义相关、词面较弱",
+      "query": "人能否和不会衰老的智能伴侣建立感情",
+      "relevant": [
+        "她",
+        "克拉拉与太阳"
+      ],
+      "mode": "hybrid",
+      "relevant_ids": [
+        6,
+        38
+      ],
+      "retrieved": [
+        {
+          "id": 6,
+          "title": "她"
+        },
+        {
+          "id": 3,
+          "title": "神经漫游者"
+        },
+        {
+          "id": 38,
+          "title": "克拉拉与太阳"
+        },
+        {
+          "id": 48,
+          "title": "无人生还"
+        },
+        {
+          "id": 9,
+          "title": "三体"
+        }
+      ],
+      "recall_at_5": 1.0,
+      "mrr_at_5": 1.0,
+      "latency_ms": 272.0728
+    },
+    {
+      "group": "馆藏字段组合",
+      "query": "是枝裕和导演的家庭题材电影",
+      "relevant": [
+        "海街日记"
+      ],
+      "mode": "semantic",
+      "relevant_ids": [
+        20
+      ],
+      "retrieved": [
+        {
+          "id": 20,
+          "title": "海街日记"
+        },
+        {
+          "id": 23,
+          "title": "岁月的童话"
+        },
+        {
+          "id": 45,
+          "title": "利刃出鞘"
+        },
+        {
+          "id": 38,
+          "title": "克拉拉与太阳"
+        },
+        {
+          "id": 19,
+          "title": "小森林"
+        }
+      ],
+      "recall_at_5": 1.0,
+      "mrr_at_5": 1.0,
+      "latency_ms": 259.0701
+    },
+    {
+      "group": "语义相关、词面较弱",
+      "query": "两套排序意见不一样，怎样把名次汇总成清单",
+      "relevant": [
+        "RRF 排名融合"
+      ],
+      "mode": "hybrid",
+      "relevant_ids": [
+        35
+      ],
+      "retrieved": [
+        {
+          "id": 35,
+          "title": "RRF 排名融合"
+        },
+        {
+          "id": 33,
+          "title": "FTS5 全文索引"
+        },
+        {
+          "id": 36,
+          "title": "Redis 有序集合"
+        },
+        {
+          "id": 31,
+          "title": "数据密集型应用系统设计"
+        },
+        {
+          "id": 42,
+          "title": "请出示证件"
+        }
+      ],
+      "recall_at_5": 1.0,
+      "mrr_at_5": 1.0,
+      "latency_ms": 301.15
+    },
+    {
+      "group": "语义相关、词面较弱",
+      "query": "在宇宙里没有同伴，只能靠科学努力活下去",
+      "relevant": [
+        "火星救援"
+      ],
+      "mode": "semantic",
+      "relevant_ids": [
+        11
+      ],
+      "retrieved": [
+        {
+          "id": 11,
+          "title": "火星救援"
+        },
+        {
+          "id": 9,
+          "title": "三体"
+        },
+        {
+          "id": 10,
+          "title": "索拉里斯星"
+        },
+        {
+          "id": 48,
+          "title": "无人生还"
+        },
+        {
+          "id": 7,
+          "title": "星际穿越"
+        }
+      ],
+      "recall_at_5": 1.0,
+      "mrr_at_5": 1.0,
+      "latency_ms": 303.0694
+    },
+    {
+      "group": "语义相关、词面较弱",
+      "query": "关于离开都市后用做菜和种地疗愈自己的故事",
+      "relevant": [
+        "小森林",
+        "岁月的童话"
+      ],
+      "mode": "hybrid",
+      "relevant_ids": [
+        19,
+        23
+      ],
+      "retrieved": [
+        {
+          "id": 19,
+          "title": "小森林"
+        },
+        {
+          "id": 20,
+          "title": "海街日记"
+        },
+        {
+          "id": 23,
+          "title": "岁月的童话"
+        },
+        {
+          "id": 12,
+          "title": "流浪地球"
+        },
+        {
+          "id": 24,
+          "title": "瓦尔登湖"
+        }
+      ],
+      "recall_at_5": 1.0,
+      "mrr_at_5": 1.0,
+      "latency_ms": 283.1528
+    },
+    {
+      "group": "关键词强匹配",
+      "query": "东方快车谋杀案",
+      "relevant": [
+        "东方快车谋杀案"
+      ],
+      "mode": "hybrid",
+      "relevant_ids": [
+        43
+      ],
+      "retrieved": [
+        {
+          "id": 43,
+          "title": "东方快车谋杀案"
+        },
+        {
+          "id": 44,
+          "title": "嫌疑人X的献身"
+        },
+        {
+          "id": 16,
+          "title": "源代码"
+        },
+        {
+          "id": 46,
+          "title": "十二宫"
+        },
+        {
+          "id": 45,
+          "title": "利刃出鞘"
+        }
+      ],
+      "recall_at_5": 1.0,
+      "mrr_at_5": 1.0,
+      "latency_ms": 279.5066
+    },
+    {
+      "group": "关键词与语义混合",
+      "query": "事务 如何在服务断开后继续处理已提交事件",
+      "relevant": [
+        "事务发件箱模式",
+        "数据密集型应用系统设计"
+      ],
+      "mode": "hybrid",
+      "relevant_ids": [
+        31,
+        34
+      ],
+      "retrieved": [
+        {
+          "id": 34,
+          "title": "事务发件箱模式"
+        },
+        {
+          "id": 31,
+          "title": "数据密集型应用系统设计"
+        },
+        {
+          "id": 42,
+          "title": "请出示证件"
+        },
+        {
+          "id": 47,
+          "title": "逆转裁判"
+        },
+        {
+          "id": 15,
+          "title": "土拨鼠之日"
+        }
+      ],
+      "recall_at_5": 1.0,
+      "mrr_at_5": 1.0,
+      "latency_ms": 286.642
+    },
+    {
+      "group": "关键词强匹配",
+      "query": "Redis 有序集合",
+      "relevant": [
+        "Redis 有序集合"
+      ],
+      "mode": "exact",
+      "relevant_ids": [
+        36
+      ],
+      "retrieved": [
+        {
+          "id": 36,
+          "title": "Redis 有序集合"
+        }
+      ],
+      "recall_at_5": 1.0,
+      "mrr_at_5": 1.0,
+      "latency_ms": 0.1116
+    },
+    {
+      "group": "关键词与语义混合",
+      "query": "爵士 想要轻松克制的即兴专辑",
+      "relevant": [
+        "Kind of Blue"
+      ],
+      "mode": "keyword",
+      "relevant_ids": [
+        26
+      ],
+      "retrieved": [
+        {
+          "id": 26,
+          "title": "Kind of Blue"
+        },
+        {
+          "id": 22,
+          "title": "摇曳露营"
+        },
+        {
+          "id": 41,
+          "title": "美丽新世界"
+        },
+        {
+          "id": 23,
+          "title": "岁月的童话"
+        },
+        {
+          "id": 19,
+          "title": "小森林"
+        }
+      ],
+      "recall_at_5": 1.0,
+      "mrr_at_5": 1.0,
+      "latency_ms": 0.2844
+    },
+    {
+      "group": "语义相关、词面较弱",
+      "query": "想看适合下饭的户外番",
+      "relevant": [
+        "摇曳露营"
+      ],
+      "mode": "keyword",
+      "relevant_ids": [
+        22
+      ],
+      "retrieved": [
+        {
+          "id": 22,
+          "title": "摇曳露营"
+        },
+        {
+          "id": 30,
+          "title": "Discovery"
+        },
+        {
+          "id": 25,
+          "title": "Music for Airports"
+        },
+        {
+          "id": 23,
+          "title": "岁月的童话"
+        },
+        {
+          "id": 19,
+          "title": "小森林"
+        }
+      ],
+      "recall_at_5": 1.0,
+      "mrr_at_5": 1.0,
+      "latency_ms": 0.2533
+    },
+    {
+      "group": "关键词与语义混合",
+      "query": "宇宙文明 故事里如何与外星来客沟通",
+      "relevant": [
+        "降临",
+        "三体"
+      ],
+      "mode": "hybrid",
+      "relevant_ids": [
+        8,
+        9
+      ],
+      "retrieved": [
+        {
+          "id": 9,
+          "title": "三体"
+        },
+        {
+          "id": 8,
+          "title": "降临"
+        },
+        {
+          "id": 10,
+          "title": "索拉里斯星"
+        },
+        {
+          "id": 7,
+          "title": "星际穿越"
+        },
+        {
+          "id": 11,
+          "title": "火星救援"
+        }
+      ],
+      "recall_at_5": 1.0,
+      "mrr_at_5": 1.0,
+      "latency_ms": 285.6232
+    },
+    {
+      "group": "语义相关、词面较弱",
+      "query": "公民一直被注视，连过去也能被权力重写",
+      "relevant": [
+        "一九八四"
+      ],
+      "mode": "hybrid",
+      "relevant_ids": [
+        37
+      ],
+      "retrieved": [
+        {
+          "id": 37,
+          "title": "一九八四"
+        },
+        {
+          "id": 39,
+          "title": "楚门的世界"
+        },
+        {
+          "id": 10,
+          "title": "索拉里斯星"
+        },
+        {
+          "id": 42,
+          "title": "请出示证件"
+        },
+        {
+          "id": 4,
+          "title": "黑客帝国"
+        }
+      ],
+      "recall_at_5": 1.0,
+      "mrr_at_5": 1.0,
+      "latency_ms": 277.2018
+    },
+    {
+      "group": "馆藏字段组合",
+      "query": "卡普空出品的法庭游戏",
+      "relevant": [
+        "逆转裁判"
+      ],
+      "mode": "semantic",
+      "relevant_ids": [
+        47
+      ],
+      "retrieved": [
+        {
+          "id": 47,
+          "title": "逆转裁判"
+        },
+        {
+          "id": 42,
+          "title": "请出示证件"
+        },
+        {
+          "id": 18,
+          "title": "奥伯拉丁的回归"
+        },
+        {
+          "id": 40,
+          "title": "十二怒汉"
+        },
+        {
+          "id": 46,
+          "title": "十二宫"
+        }
+      ],
+      "recall_at_5": 1.0,
+      "mrr_at_5": 1.0,
+      "latency_ms": 276.3943
+    },
+    {
+      "group": "关键词与语义混合",
+      "query": "音乐 合成器 雨夜霓虹的声音",
+      "relevant": [
+        "银翼杀手原声带"
+      ],
+      "mode": "keyword",
+      "relevant_ids": [
+        29
+      ],
+      "retrieved": [
+        {
+          "id": 29,
+          "title": "银翼杀手原声带"
+        },
+        {
+          "id": 30,
+          "title": "Discovery"
+        },
+        {
+          "id": 25,
+          "title": "Music for Airports"
+        },
+        {
+          "id": 23,
+          "title": "岁月的童话"
+        },
+        {
+          "id": 19,
+          "title": "小森林"
+        }
+      ],
+      "recall_at_5": 1.0,
+      "mrr_at_5": 1.0,
+      "latency_ms": 0.3566
+    },
+    {
+      "group": "关键词与语义混合",
+      "query": "事务 如何在服务断开后继续处理已提交事件",
+      "relevant": [
+        "事务发件箱模式",
+        "数据密集型应用系统设计"
+      ],
+      "mode": "semantic",
+      "relevant_ids": [
+        31,
+        34
+      ],
+      "retrieved": [
+        {
+          "id": 34,
+          "title": "事务发件箱模式"
+        },
+        {
+          "id": 31,
+          "title": "数据密集型应用系统设计"
+        },
+        {
+          "id": 42,
+          "title": "请出示证件"
+        },
+        {
+          "id": 36,
+          "title": "Redis 有序集合"
+        },
+        {
+          "id": 47,
+          "title": "逆转裁判"
+        }
+      ],
+      "recall_at_5": 1.0,
+      "mrr_at_5": 1.0,
+      "latency_ms": 205.1725
+    },
+    {
+      "group": "关键词强匹配",
+      "query": "瓦尔登湖",
+      "relevant": [
+        "瓦尔登湖"
+      ],
+      "mode": "exact",
+      "relevant_ids": [
+        24
+      ],
+      "retrieved": [
+        {
+          "id": 24,
+          "title": "瓦尔登湖"
+        }
+      ],
+      "recall_at_5": 1.0,
+      "mrr_at_5": 1.0,
+      "latency_ms": 0.1286
+    },
+    {
+      "group": "关键词与语义混合",
+      "query": "爵士 想要轻松克制的即兴专辑",
+      "relevant": [
+        "Kind of Blue"
+      ],
+      "mode": "exact",
+      "relevant_ids": [
+        26
+      ],
+      "retrieved": [],
+      "recall_at_5": 0.0,
+      "mrr_at_5": 0.0,
+      "latency_ms": 0.0643
+    },
+    {
+      "group": "馆藏字段组合",
+      "query": "想听久石让创作的管弦乐配乐",
+      "relevant": [
+        "千与千寻原声带"
+      ],
+      "mode": "semantic",
+      "relevant_ids": [
+        28
+      ],
+      "retrieved": [
+        {
+          "id": 28,
+          "title": "千与千寻原声带"
+        },
+        {
+          "id": 27,
+          "title": "Merry Christmas Mr. Lawrence"
+        },
+        {
+          "id": 30,
+          "title": "Discovery"
+        },
+        {
+          "id": 29,
+          "title": "银翼杀手原声带"
+        },
+        {
+          "id": 25,
+          "title": "Music for Airports"
+        }
+      ],
+      "recall_at_5": 1.0,
+      "mrr_at_5": 1.0,
+      "latency_ms": 261.3725
+    },
+    {
+      "group": "馆藏字段组合",
+      "query": "石黑一雄写的那本关于机器人的书",
+      "relevant": [
+        "克拉拉与太阳"
+      ],
+      "mode": "exact",
+      "relevant_ids": [
+        38
+      ],
+      "retrieved": [],
+      "recall_at_5": 0.0,
+      "mrr_at_5": 0.0,
+      "latency_ms": 0.116
+    },
+    {
+      "group": "关键词强匹配",
+      "query": "海街日记",
+      "relevant": [
+        "海街日记"
+      ],
+      "mode": "hybrid",
+      "relevant_ids": [
+        20
+      ],
+      "retrieved": [
+        {
+          "id": 20,
+          "title": "海街日记"
+        },
+        {
+          "id": 15,
+          "title": "土拨鼠之日"
+        },
+        {
+          "id": 46,
+          "title": "十二宫"
+        },
+        {
+          "id": 13,
+          "title": "记忆碎片"
+        },
+        {
+          "id": 23,
+          "title": "岁月的童话"
+        }
+      ],
+      "recall_at_5": 1.0,
+      "mrr_at_5": 1.0,
+      "latency_ms": 203.42
+    },
+    {
+      "group": "馆藏字段组合",
+      "query": "想听久石让创作的管弦乐配乐",
+      "relevant": [
+        "千与千寻原声带"
+      ],
+      "mode": "hybrid",
+      "relevant_ids": [
+        28
+      ],
+      "retrieved": [
+        {
+          "id": 28,
+          "title": "千与千寻原声带"
+        },
+        {
+          "id": 27,
+          "title": "Merry Christmas Mr. Lawrence"
+        },
+        {
+          "id": 29,
+          "title": "银翼杀手原声带"
+        },
+        {
+          "id": 23,
+          "title": "岁月的童话"
+        },
+        {
+          "id": 25,
+          "title": "Music for Airports"
+        }
+      ],
+      "recall_at_5": 1.0,
+      "mrr_at_5": 1.0,
+      "latency_ms": 203.4092
+    },
+    {
+      "group": "关键词与语义混合",
+      "query": "Redis 按实时分数拿最热门的成员",
+      "relevant": [
+        "Redis 有序集合"
+      ],
+      "mode": "hybrid",
+      "relevant_ids": [
+        36
+      ],
+      "retrieved": [
+        {
+          "id": 36,
+          "title": "Redis 有序集合"
+        },
+        {
+          "id": 6,
+          "title": "她"
+        },
+        {
+          "id": 35,
+          "title": "RRF 排名融合"
+        },
+        {
+          "id": 31,
+          "title": "数据密集型应用系统设计"
+        },
+        {
+          "id": 18,
+          "title": "奥伯拉丁的回归"
+        }
+      ],
+      "recall_at_5": 1.0,
+      "mrr_at_5": 1.0,
+      "latency_ms": 290.1085
+    },
+    {
+      "group": "关键词与语义混合",
+      "query": "时间 谋杀线索和记忆不能相信",
+      "relevant": [
+        "记忆碎片",
+        "奥伯拉丁的回归"
+      ],
+      "mode": "exact",
+      "relevant_ids": [
+        13,
+        18
+      ],
+      "retrieved": [],
+      "recall_at_5": 0.0,
+      "mrr_at_5": 0.0,
+      "latency_ms": 0.108
+    },
+    {
+      "group": "语义相关、词面较弱",
+      "query": "主角被科技构造的假现实包围，后来才醒悟",
+      "relevant": [
+        "黑客帝国",
+        "楚门的世界"
+      ],
+      "mode": "keyword",
+      "relevant_ids": [
+        4,
+        39
+      ],
+      "retrieved": [
+        {
+          "id": 4,
+          "title": "黑客帝国"
+        },
+        {
+          "id": 11,
+          "title": "火星救援"
+        },
+        {
+          "id": 48,
+          "title": "无人生还"
+        },
+        {
+          "id": 3,
+          "title": "神经漫游者"
+        },
+        {
+          "id": 39,
+          "title": "楚门的世界"
+        }
+      ],
+      "recall_at_5": 1.0,
+      "mrr_at_5": 1.0,
+      "latency_ms": 0.2795
+    },
+    {
+      "group": "馆藏字段组合",
+      "query": "卡普空出品的法庭游戏",
+      "relevant": [
+        "逆转裁判"
+      ],
+      "mode": "keyword",
+      "relevant_ids": [
+        47
+      ],
+      "retrieved": [
+        {
+          "id": 47,
+          "title": "逆转裁判"
+        },
+        {
+          "id": 42,
+          "title": "请出示证件"
+        },
+        {
+          "id": 40,
+          "title": "十二怒汉"
+        },
+        {
+          "id": 23,
+          "title": "岁月的童话"
+        },
+        {
+          "id": 19,
+          "title": "小森林"
+        }
+      ],
+      "recall_at_5": 1.0,
+      "mrr_at_5": 1.0,
+      "latency_ms": 0.2929
+    },
+    {
+      "group": "语义相关、词面较弱",
+      "query": "长期办不下来的悬案，调查者被来信纠缠",
+      "relevant": [
+        "十二宫"
+      ],
+      "mode": "semantic",
+      "relevant_ids": [
+        46
+      ],
+      "retrieved": [
+        {
+          "id": 46,
+          "title": "十二宫"
+        },
+        {
+          "id": 13,
+          "title": "记忆碎片"
+        },
+        {
+          "id": 43,
+          "title": "东方快车谋杀案"
+        },
+        {
+          "id": 47,
+          "title": "逆转裁判"
+        },
+        {
+          "id": 45,
+          "title": "利刃出鞘"
+        }
+      ],
+      "recall_at_5": 1.0,
+      "mrr_at_5": 1.0,
+      "latency_ms": 278.4535
+    },
+    {
+      "group": "馆藏字段组合",
+      "query": "丹尼斯·维伦纽瓦拍的有关外星语言的片子",
+      "relevant": [
+        "降临"
+      ],
+      "mode": "keyword",
+      "relevant_ids": [
+        8
+      ],
+      "retrieved": [
+        {
+          "id": 8,
+          "title": "降临"
+        },
+        {
+          "id": 1,
+          "title": "银翼杀手2049"
+        },
+        {
+          "id": 10,
+          "title": "索拉里斯星"
+        },
+        {
+          "id": 37,
+          "title": "一九八四"
+        },
+        {
+          "id": 9,
+          "title": "三体"
+        }
+      ],
+      "recall_at_5": 1.0,
+      "mrr_at_5": 1.0,
+      "latency_ms": 0.4717
+    },
+    {
+      "group": "关键词与语义混合",
+      "query": "法庭证据 想看质疑证言和纠正偏见的故事",
+      "relevant": [
+        "十二怒汉",
+        "逆转裁判"
+      ],
+      "mode": "keyword",
+      "relevant_ids": [
+        40,
+        47
+      ],
+      "retrieved": [
+        {
+          "id": 40,
+          "title": "十二怒汉"
+        },
+        {
+          "id": 47,
+          "title": "逆转裁判"
+        },
+        {
+          "id": 20,
+          "title": "海街日记"
+        },
+        {
+          "id": 9,
+          "title": "三体"
+        },
+        {
+          "id": 2,
+          "title": "攻壳机动队"
+        }
+      ],
+      "recall_at_5": 1.0,
+      "mrr_at_5": 1.0,
+      "latency_ms": 0.3615
+    },
+    {
+      "group": "关键词与语义混合",
+      "query": "法庭证据 想看质疑证言和纠正偏见的故事",
+      "relevant": [
+        "十二怒汉",
+        "逆转裁判"
+      ],
+      "mode": "hybrid",
+      "relevant_ids": [
+        40,
+        47
+      ],
+      "retrieved": [
+        {
+          "id": 47,
+          "title": "逆转裁判"
+        },
+        {
+          "id": 40,
+          "title": "十二怒汉"
+        },
+        {
+          "id": 42,
+          "title": "请出示证件"
+        },
+        {
+          "id": 45,
+          "title": "利刃出鞘"
+        },
+        {
+          "id": 44,
+          "title": "嫌疑人X的献身"
+        }
+      ],
+      "recall_at_5": 1.0,
+      "mrr_at_5": 1.0,
+      "latency_ms": 289.0749
+    },
+    {
+      "group": "关键词与语义混合",
+      "query": "SQLite 想查少访问数据页的索引方案",
+      "relevant": [
+        "SQLite 查询规划器"
+      ],
+      "mode": "keyword",
+      "relevant_ids": [
+        32
+      ],
+      "retrieved": [
+        {
+          "id": 32,
+          "title": "SQLite 查询规划器"
+        },
+        {
+          "id": 33,
+          "title": "FTS5 全文索引"
+        },
+        {
+          "id": 31,
+          "title": "数据密集型应用系统设计"
+        },
+        {
+          "id": 23,
+          "title": "岁月的童话"
+        },
+        {
+          "id": 19,
+          "title": "小森林"
+        }
+      ],
+      "recall_at_5": 1.0,
+      "mrr_at_5": 1.0,
+      "latency_ms": 0.3813
+    },
+    {
+      "group": "馆藏字段组合",
+      "query": "石黑一雄写的那本关于机器人的书",
+      "relevant": [
+        "克拉拉与太阳"
+      ],
+      "mode": "hybrid",
+      "relevant_ids": [
+        38
+      ],
+      "retrieved": [
+        {
+          "id": 38,
+          "title": "克拉拉与太阳"
+        },
+        {
+          "id": 3,
+          "title": "神经漫游者"
+        },
+        {
+          "id": 4,
+          "title": "黑客帝国"
+        },
+        {
+          "id": 2,
+          "title": "攻壳机动队"
+        },
+        {
+          "id": 6,
+          "title": "她"
+        }
+      ],
+      "recall_at_5": 1.0,
+      "mrr_at_5": 1.0,
+      "latency_ms": 291.6315
+    },
+    {
+      "group": "馆藏字段组合",
+      "query": "是枝裕和导演的家庭题材电影",
+      "relevant": [
+        "海街日记"
+      ],
+      "mode": "hybrid",
+      "relevant_ids": [
+        20
+      ],
+      "retrieved": [
+        {
+          "id": 20,
+          "title": "海街日记"
+        },
+        {
+          "id": 38,
+          "title": "克拉拉与太阳"
+        },
+        {
+          "id": 23,
+          "title": "岁月的童话"
+        },
+        {
+          "id": 45,
+          "title": "利刃出鞘"
+        },
+        {
+          "id": 19,
+          "title": "小森林"
+        }
+      ],
+      "recall_at_5": 1.0,
+      "mrr_at_5": 1.0,
+      "latency_ms": 184.4613
+    },
+    {
+      "group": "馆藏字段组合",
+      "query": "东野圭吾的数学推理小说",
+      "relevant": [
+        "嫌疑人X的献身"
+      ],
+      "mode": "hybrid",
+      "relevant_ids": [
+        44
+      ],
+      "retrieved": [
+        {
+          "id": 44,
+          "title": "嫌疑人X的献身"
+        },
+        {
+          "id": 48,
+          "title": "无人生还"
+        },
+        {
+          "id": 3,
+          "title": "神经漫游者"
+        },
+        {
+          "id": 40,
+          "title": "十二怒汉"
+        },
+        {
+          "id": 18,
+          "title": "奥伯拉丁的回归"
+        }
+      ],
+      "recall_at_5": 1.0,
+      "mrr_at_5": 1.0,
+      "latency_ms": 280.1618
+    },
+    {
+      "group": "关键词与语义混合",
+      "query": "法庭证据 想看质疑证言和纠正偏见的故事",
+      "relevant": [
+        "十二怒汉",
+        "逆转裁判"
+      ],
+      "mode": "semantic",
+      "relevant_ids": [
+        40,
+        47
+      ],
+      "retrieved": [
+        {
+          "id": 47,
+          "title": "逆转裁判"
+        },
+        {
+          "id": 40,
+          "title": "十二怒汉"
+        },
+        {
+          "id": 42,
+          "title": "请出示证件"
+        },
+        {
+          "id": 13,
+          "title": "记忆碎片"
+        },
+        {
+          "id": 45,
+          "title": "利刃出鞘"
+        }
+      ],
+      "recall_at_5": 1.0,
+      "mrr_at_5": 1.0,
+      "latency_ms": 206.345
+    },
+    {
+      "group": "馆藏字段组合",
+      "query": "丹尼斯·维伦纽瓦拍的有关外星语言的片子",
+      "relevant": [
+        "降临"
+      ],
+      "mode": "semantic",
+      "relevant_ids": [
+        8
+      ],
+      "retrieved": [
+        {
+          "id": 8,
+          "title": "降临"
+        },
+        {
+          "id": 1,
+          "title": "银翼杀手2049"
+        },
+        {
+          "id": 10,
+          "title": "索拉里斯星"
+        },
+        {
+          "id": 11,
+          "title": "火星救援"
+        },
+        {
+          "id": 17,
+          "title": "致命魔术"
+        }
+      ],
+      "recall_at_5": 1.0,
+      "mrr_at_5": 1.0,
+      "latency_ms": 268.3012
+    },
+    {
+      "group": "关键词强匹配",
+      "query": "火星救援",
+      "relevant": [
+        "火星救援"
+      ],
+      "mode": "exact",
+      "relevant_ids": [
+        11
+      ],
+      "retrieved": [
+        {
+          "id": 11,
+          "title": "火星救援"
+        }
+      ],
+      "recall_at_5": 1.0,
+      "mrr_at_5": 1.0,
+      "latency_ms": 0.14
+    },
+    {
+      "group": "语义相关、词面较弱",
+      "query": "公民一直被注视，连过去也能被权力重写",
+      "relevant": [
+        "一九八四"
+      ],
+      "mode": "semantic",
+      "relevant_ids": [
+        37
+      ],
+      "retrieved": [
+        {
+          "id": 37,
+          "title": "一九八四"
+        },
+        {
+          "id": 42,
+          "title": "请出示证件"
+        },
+        {
+          "id": 41,
+          "title": "美丽新世界"
+        },
+        {
+          "id": 39,
+          "title": "楚门的世界"
+        },
+        {
+          "id": 10,
+          "title": "索拉里斯星"
+        }
+      ],
+      "recall_at_5": 1.0,
+      "mrr_at_5": 1.0,
+      "latency_ms": 199.3931
+    },
+    {
+      "group": "语义相关、词面较弱",
+      "query": "有没有让人安静下来专心工作的声音",
+      "relevant": [
+        "Music for Airports"
+      ],
+      "mode": "keyword",
+      "relevant_ids": [
+        25
+      ],
+      "retrieved": [
+        {
+          "id": 30,
+          "title": "Discovery"
+        },
+        {
+          "id": 28,
+          "title": "千与千寻原声带"
+        },
+        {
+          "id": 25,
+          "title": "Music for Airports"
+        },
+        {
+          "id": 23,
+          "title": "岁月的童话"
+        },
+        {
+          "id": 7,
+          "title": "星际穿越"
+        }
+      ],
+      "recall_at_5": 1.0,
+      "mrr_at_5": 0.3333333333333333,
+      "latency_ms": 0.5672
+    },
+    {
+      "group": "语义相关、词面较弱",
+      "query": "想看适合下饭的户外番",
+      "relevant": [
+        "摇曳露营"
+      ],
+      "mode": "semantic",
+      "relevant_ids": [
+        22
+      ],
+      "retrieved": [
+        {
+          "id": 22,
+          "title": "摇曳露营"
+        },
+        {
+          "id": 19,
+          "title": "小森林"
+        },
+        {
+          "id": 2,
+          "title": "攻壳机动队"
+        },
+        {
+          "id": 20,
+          "title": "海街日记"
+        },
+        {
+          "id": 23,
+          "title": "岁月的童话"
+        }
+      ],
+      "recall_at_5": 1.0,
+      "mrr_at_5": 1.0,
+      "latency_ms": 279.3269
+    },
+    {
+      "group": "关键词与语义混合",
+      "query": "音乐 合成器 雨夜霓虹的声音",
+      "relevant": [
+        "银翼杀手原声带"
+      ],
+      "mode": "exact",
+      "relevant_ids": [
+        29
+      ],
+      "retrieved": [],
+      "recall_at_5": 0.0,
+      "mrr_at_5": 0.0,
+      "latency_ms": 0.1291
+    },
+    {
+      "group": "语义相关、词面较弱",
+      "query": "在宇宙里没有同伴，只能靠科学努力活下去",
+      "relevant": [
+        "火星救援"
+      ],
+      "mode": "keyword",
+      "relevant_ids": [
+        11
+      ],
+      "retrieved": [
+        {
+          "id": 37,
+          "title": "一九八四"
+        },
+        {
+          "id": 7,
+          "title": "星际穿越"
+        },
+        {
+          "id": 9,
+          "title": "三体"
+        },
+        {
+          "id": 42,
+          "title": "请出示证件"
+        },
+        {
+          "id": 33,
+          "title": "FTS5 全文索引"
+        }
+      ],
+      "recall_at_5": 0.0,
+      "mrr_at_5": 0.0,
+      "latency_ms": 0.4536
+    },
+    {
+      "group": "关键词强匹配",
+      "query": "致命魔术",
+      "relevant": [
+        "致命魔术"
+      ],
+      "mode": "keyword",
+      "relevant_ids": [
+        17
+      ],
+      "retrieved": [
+        {
+          "id": 17,
+          "title": "致命魔术"
+        }
+      ],
+      "recall_at_5": 1.0,
+      "mrr_at_5": 1.0,
+      "latency_ms": 0.0886
+    },
+    {
+      "group": "馆藏字段组合",
+      "query": "阿加莎·克里斯蒂有哪些推理小说",
+      "relevant": [
+        "东方快车谋杀案",
+        "无人生还"
+      ],
+      "mode": "exact",
+      "relevant_ids": [
+        43,
+        48
+      ],
+      "retrieved": [],
+      "recall_at_5": 0.0,
+      "mrr_at_5": 0.0,
+      "latency_ms": 0.0701
+    },
+    {
+      "group": "关键词与语义混合",
+      "query": "仿生人 身份认同与城市孤独",
+      "relevant": [
+        "银翼杀手2049",
+        "攻壳机动队",
+        "赛博朋克2077"
+      ],
+      "mode": "exact",
+      "relevant_ids": [
+        1,
+        2,
+        5
+      ],
+      "retrieved": [],
+      "recall_at_5": 0.0,
+      "mrr_at_5": 0.0,
+      "latency_ms": 0.0505
+    },
+    {
+      "group": "馆藏字段组合",
+      "query": "宫崎骏八十年代拍的动画片",
+      "relevant": [
+        "龙猫"
+      ],
+      "mode": "hybrid",
+      "relevant_ids": [
+        21
+      ],
+      "retrieved": [
+        {
+          "id": 21,
+          "title": "龙猫"
+        },
+        {
+          "id": 23,
+          "title": "岁月的童话"
+        },
+        {
+          "id": 2,
+          "title": "攻壳机动队"
+        },
+        {
+          "id": 22,
+          "title": "摇曳露营"
+        },
+        {
+          "id": 28,
+          "title": "千与千寻原声带"
+        }
+      ],
+      "recall_at_5": 1.0,
+      "mrr_at_5": 1.0,
+      "latency_ms": 201.5878
+    },
+    {
+      "group": "关键词强匹配",
+      "query": "致命魔术",
+      "relevant": [
+        "致命魔术"
+      ],
+      "mode": "hybrid",
+      "relevant_ids": [
+        17
+      ],
+      "retrieved": [
+        {
+          "id": 17,
+          "title": "致命魔术"
+        },
+        {
+          "id": 46,
+          "title": "十二宫"
+        },
+        {
+          "id": 16,
+          "title": "源代码"
+        },
+        {
+          "id": 14,
+          "title": "盗梦空间"
+        },
+        {
+          "id": 8,
+          "title": "降临"
+        }
+      ],
+      "recall_at_5": 1.0,
+      "mrr_at_5": 1.0,
+      "latency_ms": 181.8351
+    },
+    {
+      "group": "馆藏字段组合",
+      "query": "东野圭吾的数学推理小说",
+      "relevant": [
+        "嫌疑人X的献身"
+      ],
+      "mode": "keyword",
+      "relevant_ids": [
+        44
+      ],
+      "retrieved": [
+        {
+          "id": 44,
+          "title": "嫌疑人X的献身"
+        },
+        {
+          "id": 45,
+          "title": "利刃出鞘"
+        },
+        {
+          "id": 40,
+          "title": "十二怒汉"
+        },
+        {
+          "id": 18,
+          "title": "奥伯拉丁的回归"
+        },
+        {
+          "id": 23,
+          "title": "岁月的童话"
+        }
+      ],
+      "recall_at_5": 1.0,
+      "mrr_at_5": 1.0,
+      "latency_ms": 0.2431
+    },
+    {
+      "group": "关键词与语义混合",
+      "query": "时间 谋杀线索和记忆不能相信",
+      "relevant": [
+        "记忆碎片",
+        "奥伯拉丁的回归"
+      ],
+      "mode": "keyword",
+      "relevant_ids": [
+        13,
+        18
+      ],
+      "retrieved": [
+        {
+          "id": 13,
+          "title": "记忆碎片"
+        },
+        {
+          "id": 46,
+          "title": "十二宫"
+        },
+        {
+          "id": 43,
+          "title": "东方快车谋杀案"
+        },
+        {
+          "id": 8,
+          "title": "降临"
+        },
+        {
+          "id": 10,
+          "title": "索拉里斯星"
+        }
+      ],
+      "recall_at_5": 0.5,
+      "mrr_at_5": 1.0,
+      "latency_ms": 0.2011
+    },
+    {
+      "group": "关键词强匹配",
+      "query": "火星救援",
+      "relevant": [
+        "火星救援"
+      ],
+      "mode": "keyword",
+      "relevant_ids": [
+        11
+      ],
+      "retrieved": [
+        {
+          "id": 11,
+          "title": "火星救援"
+        }
+      ],
+      "recall_at_5": 1.0,
+      "mrr_at_5": 1.0,
+      "latency_ms": 0.0545
+    },
+    {
+      "group": "馆藏字段组合",
+      "query": "乔治·奥威尔写的反乌托邦小说",
+      "relevant": [
+        "一九八四"
+      ],
+      "mode": "keyword",
+      "relevant_ids": [
+        37
+      ],
+      "retrieved": [
+        {
+          "id": 37,
+          "title": "一九八四"
+        },
+        {
+          "id": 41,
+          "title": "美丽新世界"
+        },
+        {
+          "id": 45,
+          "title": "利刃出鞘"
+        },
+        {
+          "id": 39,
+          "title": "楚门的世界"
+        },
+        {
+          "id": 23,
+          "title": "岁月的童话"
+        }
+      ],
+      "recall_at_5": 1.0,
+      "mrr_at_5": 1.0,
+      "latency_ms": 0.2086
+    },
+    {
+      "group": "语义相关、词面较弱",
+      "query": "人能否和不会衰老的智能伴侣建立感情",
+      "relevant": [
+        "她",
+        "克拉拉与太阳"
+      ],
+      "mode": "semantic",
+      "relevant_ids": [
+        6,
+        38
+      ],
+      "retrieved": [
+        {
+          "id": 6,
+          "title": "她"
+        },
+        {
+          "id": 38,
+          "title": "克拉拉与太阳"
+        },
+        {
+          "id": 3,
+          "title": "神经漫游者"
+        },
+        {
+          "id": 41,
+          "title": "美丽新世界"
+        },
+        {
+          "id": 10,
+          "title": "索拉里斯星"
+        }
+      ],
+      "recall_at_5": 1.0,
+      "mrr_at_5": 1.0,
+      "latency_ms": 205.9393
+    },
+    {
+      "group": "关键词与语义混合",
+      "query": "音乐 合成器 雨夜霓虹的声音",
+      "relevant": [
+        "银翼杀手原声带"
+      ],
+      "mode": "hybrid",
+      "relevant_ids": [
+        29
+      ],
+      "retrieved": [
+        {
+          "id": 29,
+          "title": "银翼杀手原声带"
+        },
+        {
+          "id": 30,
+          "title": "Discovery"
+        },
+        {
+          "id": 25,
+          "title": "Music for Airports"
+        },
+        {
+          "id": 28,
+          "title": "千与千寻原声带"
+        },
+        {
+          "id": 35,
+          "title": "RRF 排名融合"
+        }
+      ],
+      "recall_at_5": 1.0,
+      "mrr_at_5": 1.0,
+      "latency_ms": 190.1086
+    },
+    {
+      "group": "关键词强匹配",
+      "query": "瓦尔登湖",
+      "relevant": [
+        "瓦尔登湖"
+      ],
+      "mode": "hybrid",
+      "relevant_ids": [
+        24
+      ],
+      "retrieved": [
+        {
+          "id": 24,
+          "title": "瓦尔登湖"
+        },
+        {
+          "id": 48,
+          "title": "无人生还"
+        },
+        {
+          "id": 8,
+          "title": "降临"
+        },
+        {
+          "id": 30,
+          "title": "Discovery"
+        },
+        {
+          "id": 10,
+          "title": "索拉里斯星"
+        }
+      ],
+      "recall_at_5": 1.0,
+      "mrr_at_5": 1.0,
+      "latency_ms": 269.8737
+    },
+    {
+      "group": "关键词强匹配",
+      "query": "东方快车谋杀案",
+      "relevant": [
+        "东方快车谋杀案"
+      ],
+      "mode": "semantic",
+      "relevant_ids": [
+        43
+      ],
+      "retrieved": [
+        {
+          "id": 43,
+          "title": "东方快车谋杀案"
+        },
+        {
+          "id": 44,
+          "title": "嫌疑人X的献身"
+        },
+        {
+          "id": 16,
+          "title": "源代码"
+        },
+        {
+          "id": 46,
+          "title": "十二宫"
+        },
+        {
+          "id": 45,
+          "title": "利刃出鞘"
+        }
+      ],
+      "recall_at_5": 1.0,
+      "mrr_at_5": 1.0,
+      "latency_ms": 196.3465
+    },
+    {
+      "group": "语义相关、词面较弱",
+      "query": "关于离开都市后用做菜和种地疗愈自己的故事",
+      "relevant": [
+        "小森林",
+        "岁月的童话"
+      ],
+      "mode": "semantic",
+      "relevant_ids": [
+        19,
+        23
+      ],
+      "retrieved": [
+        {
+          "id": 19,
+          "title": "小森林"
+        },
+        {
+          "id": 23,
+          "title": "岁月的童话"
+        },
+        {
+          "id": 11,
+          "title": "火星救援"
+        },
+        {
+          "id": 22,
+          "title": "摇曳露营"
+        },
+        {
+          "id": 20,
+          "title": "海街日记"
+        }
+      ],
+      "recall_at_5": 1.0,
+      "mrr_at_5": 1.0,
+      "latency_ms": 188.7065
+    },
+    {
+      "group": "语义相关、词面较弱",
+      "query": "一群人被隔绝在封闭地点，有人开始接连遇害",
+      "relevant": [
+        "无人生还",
+        "东方快车谋杀案"
+      ],
+      "mode": "semantic",
+      "relevant_ids": [
+        43,
+        48
+      ],
+      "retrieved": [
+        {
+          "id": 48,
+          "title": "无人生还"
+        },
+        {
+          "id": 43,
+          "title": "东方快车谋杀案"
+        },
+        {
+          "id": 16,
+          "title": "源代码"
+        },
+        {
+          "id": 13,
+          "title": "记忆碎片"
+        },
+        {
+          "id": 17,
+          "title": "致命魔术"
+        }
+      ],
+      "recall_at_5": 1.0,
+      "mrr_at_5": 1.0,
+      "latency_ms": 198.5863
+    },
+    {
+      "group": "关键词与语义混合",
+      "query": "宇宙文明 故事里如何与外星来客沟通",
+      "relevant": [
+        "降临",
+        "三体"
+      ],
+      "mode": "exact",
+      "relevant_ids": [
+        8,
+        9
+      ],
+      "retrieved": [],
+      "recall_at_5": 0.0,
+      "mrr_at_5": 0.0,
+      "latency_ms": 0.125
+    },
+    {
+      "group": "馆藏字段组合",
+      "query": "卢卡斯·波普做过哪些游戏",
+      "relevant": [
+        "奥伯拉丁的回归",
+        "请出示证件"
+      ],
+      "mode": "hybrid",
+      "relevant_ids": [
+        18,
+        42
+      ],
+      "retrieved": [
+        {
+          "id": 42,
+          "title": "请出示证件"
+        },
+        {
+          "id": 18,
+          "title": "奥伯拉丁的回归"
+        },
+        {
+          "id": 47,
+          "title": "逆转裁判"
+        },
+        {
+          "id": 30,
+          "title": "Discovery"
+        },
+        {
+          "id": 5,
+          "title": "赛博朋克2077"
+        }
+      ],
+      "recall_at_5": 1.0,
+      "mrr_at_5": 1.0,
+      "latency_ms": 298.5373
+    },
+    {
+      "group": "关键词强匹配",
+      "query": "请出示证件",
+      "relevant": [
+        "请出示证件"
+      ],
+      "mode": "keyword",
+      "relevant_ids": [
+        42
+      ],
+      "retrieved": [
+        {
+          "id": 42,
+          "title": "请出示证件"
+        }
+      ],
+      "recall_at_5": 1.0,
+      "mrr_at_5": 1.0,
+      "latency_ms": 0.1007
+    },
+    {
+      "group": "关键词与语义混合",
+      "query": "仿生人 身份认同与城市孤独",
+      "relevant": [
+        "银翼杀手2049",
+        "攻壳机动队",
+        "赛博朋克2077"
+      ],
+      "mode": "semantic",
+      "relevant_ids": [
+        1,
+        2,
+        5
+      ],
+      "retrieved": [
+        {
+          "id": 38,
+          "title": "克拉拉与太阳"
+        },
+        {
+          "id": 6,
+          "title": "她"
+        },
+        {
+          "id": 5,
+          "title": "赛博朋克2077"
+        },
+        {
+          "id": 48,
+          "title": "无人生还"
+        },
+        {
+          "id": 3,
+          "title": "神经漫游者"
+        }
+      ],
+      "recall_at_5": 0.3333333333333333,
+      "mrr_at_5": 0.3333333333333333,
+      "latency_ms": 200.6191
+    },
+    {
+      "group": "关键词与语义混合",
+      "query": "事务 如何在服务断开后继续处理已提交事件",
+      "relevant": [
+        "事务发件箱模式",
+        "数据密集型应用系统设计"
+      ],
+      "mode": "exact",
+      "relevant_ids": [
+        31,
+        34
+      ],
+      "retrieved": [],
+      "recall_at_5": 0.0,
+      "mrr_at_5": 0.0,
+      "latency_ms": 0.1197
+    },
+    {
+      "group": "语义相关、词面较弱",
+      "query": "主角被科技构造的假现实包围，后来才醒悟",
+      "relevant": [
+        "黑客帝国",
+        "楚门的世界"
+      ],
+      "mode": "exact",
+      "relevant_ids": [
+        4,
+        39
+      ],
+      "retrieved": [],
+      "recall_at_5": 0.0,
+      "mrr_at_5": 0.0,
+      "latency_ms": 0.0586
+    },
+    {
+      "group": "关键词强匹配",
+      "query": "银翼杀手2049",
+      "relevant": [
+        "银翼杀手2049"
+      ],
+      "mode": "exact",
+      "relevant_ids": [
+        1
+      ],
+      "retrieved": [
+        {
+          "id": 1,
+          "title": "银翼杀手2049"
+        }
+      ],
+      "recall_at_5": 1.0,
+      "mrr_at_5": 1.0,
+      "latency_ms": 0.0569
+    },
+    {
+      "group": "馆藏字段组合",
+      "query": "卡普空出品的法庭游戏",
+      "relevant": [
+        "逆转裁判"
+      ],
+      "mode": "hybrid",
+      "relevant_ids": [
+        47
+      ],
+      "retrieved": [
+        {
+          "id": 47,
+          "title": "逆转裁判"
+        },
+        {
+          "id": 42,
+          "title": "请出示证件"
+        },
+        {
+          "id": 40,
+          "title": "十二怒汉"
+        },
+        {
+          "id": 18,
+          "title": "奥伯拉丁的回归"
+        },
+        {
+          "id": 14,
+          "title": "盗梦空间"
+        }
+      ],
+      "recall_at_5": 1.0,
+      "mrr_at_5": 1.0,
+      "latency_ms": 178.8572
+    },
+    {
+      "group": "语义相关、词面较弱",
+      "query": "两套排序意见不一样，怎样把名次汇总成清单",
+      "relevant": [
+        "RRF 排名融合"
+      ],
+      "mode": "keyword",
+      "relevant_ids": [
+        35
+      ],
+      "retrieved": [
+        {
+          "id": 33,
+          "title": "FTS5 全文索引"
+        },
+        {
+          "id": 35,
+          "title": "RRF 排名融合"
+        },
+        {
+          "id": 10,
+          "title": "索拉里斯星"
+        }
+      ],
+      "recall_at_5": 1.0,
+      "mrr_at_5": 0.5,
+      "latency_ms": 0.2303
+    },
+    {
+      "group": "馆藏字段组合",
+      "query": "是枝裕和导演的家庭题材电影",
+      "relevant": [
+        "海街日记"
+      ],
+      "mode": "keyword",
+      "relevant_ids": [
+        20
+      ],
+      "retrieved": [
+        {
+          "id": 20,
+          "title": "海街日记"
+        },
+        {
+          "id": 38,
+          "title": "克拉拉与太阳"
+        },
+        {
+          "id": 27,
+          "title": "Merry Christmas Mr. Lawrence"
+        },
+        {
+          "id": 1,
+          "title": "银翼杀手2049"
+        },
+        {
+          "id": 28,
+          "title": "千与千寻原声带"
+        }
+      ],
+      "recall_at_5": 1.0,
+      "mrr_at_5": 1.0,
+      "latency_ms": 0.2251
+    },
+    {
+      "group": "馆藏字段组合",
+      "query": "宫崎骏八十年代拍的动画片",
+      "relevant": [
+        "龙猫"
+      ],
+      "mode": "keyword",
+      "relevant_ids": [
+        21
+      ],
+      "retrieved": [
+        {
+          "id": 21,
+          "title": "龙猫"
+        },
+        {
+          "id": 2,
+          "title": "攻壳机动队"
+        },
+        {
+          "id": 22,
+          "title": "摇曳露营"
+        },
+        {
+          "id": 23,
+          "title": "岁月的童话"
+        },
+        {
+          "id": 19,
+          "title": "小森林"
+        }
+      ],
+      "recall_at_5": 1.0,
+      "mrr_at_5": 1.0,
+      "latency_ms": 0.3168
+    },
+    {
+      "group": "馆藏字段组合",
+      "query": "宫崎骏八十年代拍的动画片",
+      "relevant": [
+        "龙猫"
+      ],
+      "mode": "exact",
+      "relevant_ids": [
+        21
+      ],
+      "retrieved": [],
+      "recall_at_5": 0.0,
+      "mrr_at_5": 0.0,
+      "latency_ms": 0.0962
+    },
+    {
+      "group": "语义相关、词面较弱",
+      "query": "在宇宙里没有同伴，只能靠科学努力活下去",
+      "relevant": [
+        "火星救援"
+      ],
+      "mode": "exact",
+      "relevant_ids": [
+        11
+      ],
+      "retrieved": [],
+      "recall_at_5": 0.0,
+      "mrr_at_5": 0.0,
+      "latency_ms": 0.0669
+    },
+    {
+      "group": "馆藏字段组合",
+      "query": "1959年发行的爵士唱片",
+      "relevant": [
+        "Kind of Blue"
+      ],
+      "mode": "keyword",
+      "relevant_ids": [
+        26
+      ],
+      "retrieved": [
+        {
+          "id": 26,
+          "title": "Kind of Blue"
+        },
+        {
+          "id": 23,
+          "title": "岁月的童话"
+        },
+        {
+          "id": 19,
+          "title": "小森林"
+        },
+        {
+          "id": 21,
+          "title": "龙猫"
+        },
+        {
+          "id": 48,
+          "title": "无人生还"
+        }
+      ],
+      "recall_at_5": 1.0,
+      "mrr_at_5": 1.0,
+      "latency_ms": 0.2586
+    },
+    {
+      "group": "馆藏字段组合",
+      "query": "是枝裕和导演的家庭题材电影",
+      "relevant": [
+        "海街日记"
+      ],
+      "mode": "exact",
+      "relevant_ids": [
+        20
+      ],
+      "retrieved": [],
+      "recall_at_5": 0.0,
+      "mrr_at_5": 0.0,
+      "latency_ms": 0.0707
+    },
+    {
+      "group": "关键词与语义混合",
+      "query": "侦探 豪宅死因和多次不一致的说法",
+      "relevant": [
+        "利刃出鞘"
+      ],
+      "mode": "keyword",
+      "relevant_ids": [
+        45
+      ],
+      "retrieved": [
+        {
+          "id": 43,
+          "title": "东方快车谋杀案"
+        },
+        {
+          "id": 18,
+          "title": "奥伯拉丁的回归"
+        },
+        {
+          "id": 45,
+          "title": "利刃出鞘"
+        },
+        {
+          "id": 16,
+          "title": "源代码"
+        },
+        {
+          "id": 31,
+          "title": "数据密集型应用系统设计"
+        }
+      ],
+      "recall_at_5": 1.0,
+      "mrr_at_5": 0.3333333333333333,
+      "latency_ms": 0.2702
+    },
+    {
+      "group": "馆藏字段组合",
+      "query": "乔治·奥威尔写的反乌托邦小说",
+      "relevant": [
+        "一九八四"
+      ],
+      "mode": "semantic",
+      "relevant_ids": [
+        37
+      ],
+      "retrieved": [
+        {
+          "id": 37,
+          "title": "一九八四"
+        },
+        {
+          "id": 41,
+          "title": "美丽新世界"
+        },
+        {
+          "id": 3,
+          "title": "神经漫游者"
+        },
+        {
+          "id": 4,
+          "title": "黑客帝国"
+        },
+        {
+          "id": 13,
+          "title": "记忆碎片"
+        }
+      ],
+      "recall_at_5": 1.0,
+      "mrr_at_5": 1.0,
+      "latency_ms": 172.7717
+    },
+    {
+      "group": "馆藏字段组合",
+      "query": "诺兰在2000年拍的电影",
+      "relevant": [
+        "记忆碎片"
+      ],
+      "mode": "exact",
+      "relevant_ids": [
+        13
+      ],
+      "retrieved": [],
+      "recall_at_5": 0.0,
+      "mrr_at_5": 0.0,
+      "latency_ms": 0.1162
+    },
+    {
+      "group": "馆藏字段组合",
+      "query": "石黑一雄写的那本关于机器人的书",
+      "relevant": [
+        "克拉拉与太阳"
+      ],
+      "mode": "semantic",
+      "relevant_ids": [
+        38
+      ],
+      "retrieved": [
+        {
+          "id": 3,
+          "title": "神经漫游者"
+        },
+        {
+          "id": 38,
+          "title": "克拉拉与太阳"
+        },
+        {
+          "id": 2,
+          "title": "攻壳机动队"
+        },
+        {
+          "id": 44,
+          "title": "嫌疑人X的献身"
+        },
+        {
+          "id": 4,
+          "title": "黑客帝国"
+        }
+      ],
+      "recall_at_5": 1.0,
+      "mrr_at_5": 0.5,
+      "latency_ms": 177.664
+    },
+    {
+      "group": "馆藏字段组合",
+      "query": "1959年发行的爵士唱片",
+      "relevant": [
+        "Kind of Blue"
+      ],
+      "mode": "hybrid",
+      "relevant_ids": [
+        26
+      ],
+      "retrieved": [
+        {
+          "id": 26,
+          "title": "Kind of Blue"
+        },
+        {
+          "id": 29,
+          "title": "银翼杀手原声带"
+        },
+        {
+          "id": 25,
+          "title": "Music for Airports"
+        },
+        {
+          "id": 23,
+          "title": "岁月的童话"
+        },
+        {
+          "id": 28,
+          "title": "千与千寻原声带"
+        }
+      ],
+      "recall_at_5": 1.0,
+      "mrr_at_5": 1.0,
+      "latency_ms": 257.2643
+    },
+    {
+      "group": "关键词与语义混合",
+      "query": "Redis 按实时分数拿最热门的成员",
+      "relevant": [
+        "Redis 有序集合"
+      ],
+      "mode": "keyword",
+      "relevant_ids": [
+        36
+      ],
+      "retrieved": [
+        {
+          "id": 36,
+          "title": "Redis 有序集合"
+        },
+        {
+          "id": 23,
+          "title": "岁月的童话"
+        },
+        {
+          "id": 19,
+          "title": "小森林"
+        },
+        {
+          "id": 21,
+          "title": "龙猫"
+        },
+        {
+          "id": 48,
+          "title": "无人生还"
+        }
+      ],
+      "recall_at_5": 1.0,
+      "mrr_at_5": 1.0,
+      "latency_ms": 0.2409
+    },
+    {
+      "group": "关键词强匹配",
+      "query": "克拉拉与太阳",
+      "relevant": [
+        "克拉拉与太阳"
+      ],
+      "mode": "keyword",
+      "relevant_ids": [
+        38
+      ],
+      "retrieved": [
+        {
+          "id": 38,
+          "title": "克拉拉与太阳"
+        },
+        {
+          "id": 12,
+          "title": "流浪地球"
+        },
+        {
+          "id": 46,
+          "title": "十二宫"
+        },
+        {
+          "id": 33,
+          "title": "FTS5 全文索引"
+        },
+        {
+          "id": 35,
+          "title": "RRF 排名融合"
+        }
+      ],
+      "recall_at_5": 1.0,
+      "mrr_at_5": 1.0,
+      "latency_ms": 0.1433
+    },
+    {
+      "group": "馆藏字段组合",
+      "query": "丹尼斯·维伦纽瓦拍的有关外星语言的片子",
+      "relevant": [
+        "降临"
+      ],
+      "mode": "hybrid",
+      "relevant_ids": [
+        8
+      ],
+      "retrieved": [
+        {
+          "id": 8,
+          "title": "降临"
+        },
+        {
+          "id": 1,
+          "title": "银翼杀手2049"
+        },
+        {
+          "id": 10,
+          "title": "索拉里斯星"
+        },
+        {
+          "id": 9,
+          "title": "三体"
+        },
+        {
+          "id": 11,
+          "title": "火星救援"
+        }
+      ],
+      "recall_at_5": 1.0,
+      "mrr_at_5": 1.0,
+      "latency_ms": 206.7616
+    },
+    {
+      "group": "关键词强匹配",
+      "query": "Redis 有序集合",
+      "relevant": [
+        "Redis 有序集合"
+      ],
+      "mode": "semantic",
+      "relevant_ids": [
+        36
+      ],
+      "retrieved": [
+        {
+          "id": 36,
+          "title": "Redis 有序集合"
+        },
+        {
+          "id": 31,
+          "title": "数据密集型应用系统设计"
+        },
+        {
+          "id": 33,
+          "title": "FTS5 全文索引"
+        },
+        {
+          "id": 35,
+          "title": "RRF 排名融合"
+        },
+        {
+          "id": 16,
+          "title": "源代码"
+        }
+      ],
+      "recall_at_5": 1.0,
+      "mrr_at_5": 1.0,
+      "latency_ms": 186.365
+    },
+    {
+      "group": "关键词强匹配",
+      "query": "SQLite 查询规划器",
+      "relevant": [
+        "SQLite 查询规划器"
+      ],
+      "mode": "hybrid",
+      "relevant_ids": [
+        32
+      ],
+      "retrieved": [
+        {
+          "id": 32,
+          "title": "SQLite 查询规划器"
+        },
+        {
+          "id": 33,
+          "title": "FTS5 全文索引"
+        },
+        {
+          "id": 35,
+          "title": "RRF 排名融合"
+        },
+        {
+          "id": 36,
+          "title": "Redis 有序集合"
+        },
+        {
+          "id": 31,
+          "title": "数据密集型应用系统设计"
+        }
+      ],
+      "recall_at_5": 1.0,
+      "mrr_at_5": 1.0,
+      "latency_ms": 260.4426
+    },
+    {
+      "group": "关键词强匹配",
+      "query": "SQLite 查询规划器",
+      "relevant": [
+        "SQLite 查询规划器"
+      ],
+      "mode": "semantic",
+      "relevant_ids": [
+        32
+      ],
+      "retrieved": [
+        {
+          "id": 32,
+          "title": "SQLite 查询规划器"
+        },
+        {
+          "id": 33,
+          "title": "FTS5 全文索引"
+        },
+        {
+          "id": 36,
+          "title": "Redis 有序集合"
+        },
+        {
+          "id": 31,
+          "title": "数据密集型应用系统设计"
+        },
+        {
+          "id": 18,
+          "title": "奥伯拉丁的回归"
+        }
+      ],
+      "recall_at_5": 1.0,
+      "mrr_at_5": 1.0,
+      "latency_ms": 203.8143
+    },
+    {
+      "group": "馆藏字段组合",
+      "query": "1959年发行的爵士唱片",
+      "relevant": [
+        "Kind of Blue"
+      ],
+      "mode": "semantic",
+      "relevant_ids": [
+        26
+      ],
+      "retrieved": [
+        {
+          "id": 26,
+          "title": "Kind of Blue"
+        },
+        {
+          "id": 27,
+          "title": "Merry Christmas Mr. Lawrence"
+        },
+        {
+          "id": 29,
+          "title": "银翼杀手原声带"
+        },
+        {
+          "id": 30,
+          "title": "Discovery"
+        },
+        {
+          "id": 25,
+          "title": "Music for Airports"
+        }
+      ],
+      "recall_at_5": 1.0,
+      "mrr_at_5": 1.0,
+      "latency_ms": 204.1523
+    },
+    {
+      "group": "关键词强匹配",
+      "query": "东方快车谋杀案",
+      "relevant": [
+        "东方快车谋杀案"
+      ],
+      "mode": "exact",
+      "relevant_ids": [
+        43
+      ],
+      "retrieved": [
+        {
+          "id": 43,
+          "title": "东方快车谋杀案"
+        }
+      ],
+      "recall_at_5": 1.0,
+      "mrr_at_5": 1.0,
+      "latency_ms": 0.1312
+    },
+    {
+      "group": "关键词与语义混合",
+      "query": "乡村 女孩以田园日常整理自己的情绪",
+      "relevant": [
+        "小森林",
+        "岁月的童话"
+      ],
+      "mode": "exact",
+      "relevant_ids": [
+        19,
+        23
+      ],
+      "retrieved": [],
+      "recall_at_5": 0.0,
+      "mrr_at_5": 0.0,
+      "latency_ms": 0.058
+    },
+    {
+      "group": "语义相关、词面较弱",
+      "query": "想看不断重来同一天并学会善待身边人的作品",
+      "relevant": [
+        "土拨鼠之日"
+      ],
+      "mode": "keyword",
+      "relevant_ids": [
+        15
+      ],
+      "retrieved": [
+        {
+          "id": 15,
+          "title": "土拨鼠之日"
+        },
+        {
+          "id": 11,
+          "title": "火星救援"
+        },
+        {
+          "id": 16,
+          "title": "源代码"
+        },
+        {
+          "id": 37,
+          "title": "一九八四"
+        },
+        {
+          "id": 42,
+          "title": "请出示证件"
+        }
+      ],
+      "recall_at_5": 1.0,
+      "mrr_at_5": 1.0,
+      "latency_ms": 0.5599
+    },
+    {
+      "group": "馆藏字段组合",
+      "query": "东野圭吾的数学推理小说",
+      "relevant": [
+        "嫌疑人X的献身"
+      ],
+      "mode": "semantic",
+      "relevant_ids": [
+        44
+      ],
+      "retrieved": [
+        {
+          "id": 44,
+          "title": "嫌疑人X的献身"
+        },
+        {
+          "id": 43,
+          "title": "东方快车谋杀案"
+        },
+        {
+          "id": 46,
+          "title": "十二宫"
+        },
+        {
+          "id": 48,
+          "title": "无人生还"
+        },
+        {
+          "id": 3,
+          "title": "神经漫游者"
+        }
+      ],
+      "recall_at_5": 1.0,
+      "mrr_at_5": 1.0,
+      "latency_ms": 201.0739
+    },
+    {
+      "group": "馆藏字段组合",
+      "query": "卢卡斯·波普做过哪些游戏",
+      "relevant": [
+        "奥伯拉丁的回归",
+        "请出示证件"
+      ],
+      "mode": "semantic",
+      "relevant_ids": [
+        18,
+        42
+      ],
+      "retrieved": [
+        {
+          "id": 42,
+          "title": "请出示证件"
+        },
+        {
+          "id": 18,
+          "title": "奥伯拉丁的回归"
+        },
+        {
+          "id": 47,
+          "title": "逆转裁判"
+        },
+        {
+          "id": 30,
+          "title": "Discovery"
+        },
+        {
+          "id": 5,
+          "title": "赛博朋克2077"
+        }
+      ],
+      "recall_at_5": 1.0,
+      "mrr_at_5": 1.0,
+      "latency_ms": 204.0026
+    },
+    {
+      "group": "关键词强匹配",
+      "query": "瓦尔登湖",
+      "relevant": [
+        "瓦尔登湖"
+      ],
+      "mode": "semantic",
+      "relevant_ids": [
+        24
+      ],
+      "retrieved": [
+        {
+          "id": 24,
+          "title": "瓦尔登湖"
+        },
+        {
+          "id": 48,
+          "title": "无人生还"
+        },
+        {
+          "id": 8,
+          "title": "降临"
+        },
+        {
+          "id": 30,
+          "title": "Discovery"
+        },
+        {
+          "id": 10,
+          "title": "索拉里斯星"
+        }
+      ],
+      "recall_at_5": 1.0,
+      "mrr_at_5": 1.0,
+      "latency_ms": 198.7271
+    },
+    {
+      "group": "关键词与语义混合",
+      "query": "侦探 豪宅死因和多次不一致的说法",
+      "relevant": [
+        "利刃出鞘"
+      ],
+      "mode": "semantic",
+      "relevant_ids": [
+        45
+      ],
+      "retrieved": [
+        {
+          "id": 45,
+          "title": "利刃出鞘"
+        },
+        {
+          "id": 18,
+          "title": "奥伯拉丁的回归"
+        },
+        {
+          "id": 46,
+          "title": "十二宫"
+        },
+        {
+          "id": 17,
+          "title": "致命魔术"
+        },
+        {
+          "id": 43,
+          "title": "东方快车谋杀案"
+        }
+      ],
+      "recall_at_5": 1.0,
+      "mrr_at_5": 1.0,
+      "latency_ms": 205.4193
+    },
+    {
+      "group": "语义相关、词面较弱",
+      "query": "关于离开都市后用做菜和种地疗愈自己的故事",
+      "relevant": [
+        "小森林",
+        "岁月的童话"
+      ],
+      "mode": "exact",
+      "relevant_ids": [
+        19,
+        23
+      ],
+      "retrieved": [],
+      "recall_at_5": 0.0,
+      "mrr_at_5": 0.0,
+      "latency_ms": 0.1759
+    },
+    {
+      "group": "馆藏字段组合",
+      "query": "东野圭吾的数学推理小说",
+      "relevant": [
+        "嫌疑人X的献身"
+      ],
+      "mode": "exact",
+      "relevant_ids": [
+        44
+      ],
+      "retrieved": [],
+      "recall_at_5": 0.0,
+      "mrr_at_5": 0.0,
+      "latency_ms": 0.0599
+    },
+    {
+      "group": "关键词强匹配",
+      "query": "克拉拉与太阳",
+      "relevant": [
+        "克拉拉与太阳"
+      ],
+      "mode": "semantic",
+      "relevant_ids": [
+        38
+      ],
+      "retrieved": [
+        {
+          "id": 38,
+          "title": "克拉拉与太阳"
+        },
+        {
+          "id": 10,
+          "title": "索拉里斯星"
+        },
+        {
+          "id": 30,
+          "title": "Discovery"
+        },
+        {
+          "id": 15,
+          "title": "土拨鼠之日"
+        },
+        {
+          "id": 7,
+          "title": "星际穿越"
+        }
+      ],
+      "recall_at_5": 1.0,
+      "mrr_at_5": 1.0,
+      "latency_ms": 183.9068
+    },
+    {
+      "group": "关键词与语义混合",
+      "query": "乡村 女孩以田园日常整理自己的情绪",
+      "relevant": [
+        "小森林",
+        "岁月的童话"
+      ],
+      "mode": "semantic",
+      "relevant_ids": [
+        19,
+        23
+      ],
+      "retrieved": [
+        {
+          "id": 19,
+          "title": "小森林"
+        },
+        {
+          "id": 23,
+          "title": "岁月的童话"
+        },
+        {
+          "id": 20,
+          "title": "海街日记"
+        },
+        {
+          "id": 22,
+          "title": "摇曳露营"
+        },
+        {
+          "id": 15,
+          "title": "土拨鼠之日"
+        }
+      ],
+      "recall_at_5": 1.0,
+      "mrr_at_5": 1.0,
+      "latency_ms": 191.2618
+    },
+    {
+      "group": "馆藏字段组合",
+      "query": "石黑一雄写的那本关于机器人的书",
+      "relevant": [
+        "克拉拉与太阳"
+      ],
+      "mode": "keyword",
+      "relevant_ids": [
+        38
+      ],
+      "retrieved": [
+        {
+          "id": 38,
+          "title": "克拉拉与太阳"
+        },
+        {
+          "id": 4,
+          "title": "黑客帝国"
+        },
+        {
+          "id": 23,
+          "title": "岁月的童话"
+        },
+        {
+          "id": 19,
+          "title": "小森林"
+        },
+        {
+          "id": 21,
+          "title": "龙猫"
+        }
+      ],
+      "recall_at_5": 1.0,
+      "mrr_at_5": 1.0,
+      "latency_ms": 0.292
+    },
+    {
+      "group": "关键词与语义混合",
+      "query": "乡村 女孩以田园日常整理自己的情绪",
+      "relevant": [
+        "小森林",
+        "岁月的童话"
+      ],
+      "mode": "keyword",
+      "relevant_ids": [
+        19,
+        23
+      ],
+      "retrieved": [
+        {
+          "id": 19,
+          "title": "小森林"
+        },
+        {
+          "id": 34,
+          "title": "事务发件箱模式"
+        },
+        {
+          "id": 4,
+          "title": "黑客帝国"
+        },
+        {
+          "id": 5,
+          "title": "赛博朋克2077"
+        },
+        {
+          "id": 22,
+          "title": "摇曳露营"
+        }
+      ],
+      "recall_at_5": 0.5,
+      "mrr_at_5": 1.0,
+      "latency_ms": 0.2445
+    },
+    {
+      "group": "馆藏字段组合",
+      "query": "1959年发行的爵士唱片",
+      "relevant": [
+        "Kind of Blue"
+      ],
+      "mode": "exact",
+      "relevant_ids": [
+        26
+      ],
+      "retrieved": [],
+      "recall_at_5": 0.0,
+      "mrr_at_5": 0.0,
+      "latency_ms": 0.1025
+    },
+    {
+      "group": "语义相关、词面较弱",
+      "query": "一群人被隔绝在封闭地点，有人开始接连遇害",
+      "relevant": [
+        "无人生还",
+        "东方快车谋杀案"
+      ],
+      "mode": "keyword",
+      "relevant_ids": [
+        43,
+        48
+      ],
+      "retrieved": [
+        {
+          "id": 48,
+          "title": "无人生还"
+        },
+        {
+          "id": 40,
+          "title": "十二怒汉"
+        },
+        {
+          "id": 38,
+          "title": "克拉拉与太阳"
+        },
+        {
+          "id": 24,
+          "title": "瓦尔登湖"
+        },
+        {
+          "id": 3,
+          "title": "神经漫游者"
+        }
+      ],
+      "recall_at_5": 0.5,
+      "mrr_at_5": 1.0,
+      "latency_ms": 0.2587
+    },
+    {
+      "group": "关键词强匹配",
+      "query": "克拉拉与太阳",
+      "relevant": [
+        "克拉拉与太阳"
+      ],
+      "mode": "exact",
+      "relevant_ids": [
+        38
+      ],
+      "retrieved": [
+        {
+          "id": 38,
+          "title": "克拉拉与太阳"
+        }
+      ],
+      "recall_at_5": 1.0,
+      "mrr_at_5": 1.0,
+      "latency_ms": 0.0686
+    },
+    {
+      "group": "关键词强匹配",
+      "query": "致命魔术",
+      "relevant": [
+        "致命魔术"
+      ],
+      "mode": "exact",
+      "relevant_ids": [
+        17
+      ],
+      "retrieved": [
+        {
+          "id": 17,
+          "title": "致命魔术"
+        }
+      ],
+      "recall_at_5": 1.0,
+      "mrr_at_5": 1.0,
+      "latency_ms": 0.0606
+    },
+    {
+      "group": "关键词与语义混合",
+      "query": "SQLite 想查少访问数据页的索引方案",
+      "relevant": [
+        "SQLite 查询规划器"
+      ],
+      "mode": "exact",
+      "relevant_ids": [
+        32
+      ],
+      "retrieved": [],
+      "recall_at_5": 0.0,
+      "mrr_at_5": 0.0,
+      "latency_ms": 0.05
+    },
+    {
+      "group": "关键词与语义混合",
+      "query": "宇宙文明 故事里如何与外星来客沟通",
+      "relevant": [
+        "降临",
+        "三体"
+      ],
+      "mode": "semantic",
+      "relevant_ids": [
+        8,
+        9
+      ],
+      "retrieved": [
+        {
+          "id": 9,
+          "title": "三体"
+        },
+        {
+          "id": 8,
+          "title": "降临"
+        },
+        {
+          "id": 7,
+          "title": "星际穿越"
+        },
+        {
+          "id": 10,
+          "title": "索拉里斯星"
+        },
+        {
+          "id": 11,
+          "title": "火星救援"
+        }
+      ],
+      "recall_at_5": 1.0,
+      "mrr_at_5": 1.0,
+      "latency_ms": 203.2906
+    },
+    {
+      "group": "关键词与语义混合",
+      "query": "Redis 按实时分数拿最热门的成员",
+      "relevant": [
+        "Redis 有序集合"
+      ],
+      "mode": "semantic",
+      "relevant_ids": [
+        36
+      ],
+      "retrieved": [
+        {
+          "id": 36,
+          "title": "Redis 有序集合"
+        },
+        {
+          "id": 31,
+          "title": "数据密集型应用系统设计"
+        },
+        {
+          "id": 35,
+          "title": "RRF 排名融合"
+        },
+        {
+          "id": 6,
+          "title": "她"
+        },
+        {
+          "id": 16,
+          "title": "源代码"
+        }
+      ],
+      "recall_at_5": 1.0,
+      "mrr_at_5": 1.0,
+      "latency_ms": 202.502
+    },
+    {
+      "group": "关键词强匹配",
+      "query": "请出示证件",
+      "relevant": [
+        "请出示证件"
+      ],
+      "mode": "semantic",
+      "relevant_ids": [
+        42
+      ],
+      "retrieved": [
+        {
+          "id": 42,
+          "title": "请出示证件"
+        },
+        {
+          "id": 47,
+          "title": "逆转裁判"
+        },
+        {
+          "id": 13,
+          "title": "记忆碎片"
+        },
+        {
+          "id": 16,
+          "title": "源代码"
+        },
+        {
+          "id": 34,
+          "title": "事务发件箱模式"
+        }
+      ],
+      "recall_at_5": 1.0,
+      "mrr_at_5": 1.0,
+      "latency_ms": 203.7969
+    },
+    {
+      "group": "关键词与语义混合",
+      "query": "SQLite 想查少访问数据页的索引方案",
+      "relevant": [
+        "SQLite 查询规划器"
+      ],
+      "mode": "hybrid",
+      "relevant_ids": [
+        32
+      ],
+      "retrieved": [
+        {
+          "id": 32,
+          "title": "SQLite 查询规划器"
+        },
+        {
+          "id": 33,
+          "title": "FTS5 全文索引"
+        },
+        {
+          "id": 31,
+          "title": "数据密集型应用系统设计"
+        },
+        {
+          "id": 35,
+          "title": "RRF 排名融合"
+        },
+        {
+          "id": 18,
+          "title": "奥伯拉丁的回归"
+        }
+      ],
+      "recall_at_5": 1.0,
+      "mrr_at_5": 1.0,
+      "latency_ms": 184.9694
+    },
+    {
+      "group": "语义相关、词面较弱",
+      "query": "长期办不下来的悬案，调查者被来信纠缠",
+      "relevant": [
+        "十二宫"
+      ],
+      "mode": "exact",
+      "relevant_ids": [
+        46
+      ],
+      "retrieved": [],
+      "recall_at_5": 0.0,
+      "mrr_at_5": 0.0,
+      "latency_ms": 0.1152
+    },
+    {
+      "group": "语义相关、词面较弱",
+      "query": "长期办不下来的悬案，调查者被来信纠缠",
+      "relevant": [
+        "十二宫"
+      ],
+      "mode": "hybrid",
+      "relevant_ids": [
+        46
+      ],
+      "retrieved": [
+        {
+          "id": 46,
+          "title": "十二宫"
+        },
+        {
+          "id": 18,
+          "title": "奥伯拉丁的回归"
+        },
+        {
+          "id": 13,
+          "title": "记忆碎片"
+        },
+        {
+          "id": 43,
+          "title": "东方快车谋杀案"
+        },
+        {
+          "id": 48,
+          "title": "无人生还"
+        }
+      ],
+      "recall_at_5": 1.0,
+      "mrr_at_5": 1.0,
+      "latency_ms": 203.4294
+    },
+    {
+      "group": "语义相关、词面较弱",
+      "query": "两套排序意见不一样，怎样把名次汇总成清单",
+      "relevant": [
+        "RRF 排名融合"
+      ],
+      "mode": "semantic",
+      "relevant_ids": [
+        35
+      ],
+      "retrieved": [
+        {
+          "id": 35,
+          "title": "RRF 排名融合"
+        },
+        {
+          "id": 36,
+          "title": "Redis 有序集合"
+        },
+        {
+          "id": 33,
+          "title": "FTS5 全文索引"
+        },
+        {
+          "id": 31,
+          "title": "数据密集型应用系统设计"
+        },
+        {
+          "id": 42,
+          "title": "请出示证件"
+        }
+      ],
+      "recall_at_5": 1.0,
+      "mrr_at_5": 1.0,
+      "latency_ms": 200.4926
+    },
+    {
+      "group": "关键词强匹配",
+      "query": "火星救援",
+      "relevant": [
+        "火星救援"
+      ],
+      "mode": "semantic",
+      "relevant_ids": [
+        11
+      ],
+      "retrieved": [
+        {
+          "id": 11,
+          "title": "火星救援"
+        },
+        {
+          "id": 16,
+          "title": "源代码"
+        },
+        {
+          "id": 12,
+          "title": "流浪地球"
+        },
+        {
+          "id": 10,
+          "title": "索拉里斯星"
+        },
+        {
+          "id": 7,
+          "title": "星际穿越"
+        }
+      ],
+      "recall_at_5": 1.0,
+      "mrr_at_5": 1.0,
+      "latency_ms": 203.1234
+    },
+    {
+      "group": "关键词强匹配",
+      "query": "Kind of Blue",
+      "relevant": [
+        "Kind of Blue"
+      ],
+      "mode": "hybrid",
+      "relevant_ids": [
+        26
+      ],
+      "retrieved": [
+        {
+          "id": 26,
+          "title": "Kind of Blue"
+        },
+        {
+          "id": 25,
+          "title": "Music for Airports"
+        },
+        {
+          "id": 27,
+          "title": "Merry Christmas Mr. Lawrence"
+        },
+        {
+          "id": 29,
+          "title": "银翼杀手原声带"
+        },
+        {
+          "id": 28,
+          "title": "千与千寻原声带"
+        }
+      ],
+      "recall_at_5": 1.0,
+      "mrr_at_5": 1.0,
+      "latency_ms": 203.5337
+    },
+    {
+      "group": "关键词与语义混合",
+      "query": "爵士 想要轻松克制的即兴专辑",
+      "relevant": [
+        "Kind of Blue"
+      ],
+      "mode": "hybrid",
+      "relevant_ids": [
+        26
+      ],
+      "retrieved": [
+        {
+          "id": 26,
+          "title": "Kind of Blue"
+        },
+        {
+          "id": 22,
+          "title": "摇曳露营"
+        },
+        {
+          "id": 25,
+          "title": "Music for Airports"
+        },
+        {
+          "id": 29,
+          "title": "银翼杀手原声带"
+        },
+        {
+          "id": 30,
+          "title": "Discovery"
+        }
+      ],
+      "recall_at_5": 1.0,
+      "mrr_at_5": 1.0,
+      "latency_ms": 202.0002
+    },
+    {
+      "group": "语义相关、词面较弱",
+      "query": "两套排序意见不一样，怎样把名次汇总成清单",
+      "relevant": [
+        "RRF 排名融合"
+      ],
+      "mode": "exact",
+      "relevant_ids": [
+        35
+      ],
+      "retrieved": [],
+      "recall_at_5": 0.0,
+      "mrr_at_5": 0.0,
+      "latency_ms": 0.1032
+    },
+    {
+      "group": "馆藏字段组合",
+      "query": "阿加莎·克里斯蒂有哪些推理小说",
+      "relevant": [
+        "东方快车谋杀案",
+        "无人生还"
+      ],
+      "mode": "hybrid",
+      "relevant_ids": [
+        43,
+        48
+      ],
+      "retrieved": [
+        {
+          "id": 43,
+          "title": "东方快车谋杀案"
+        },
+        {
+          "id": 48,
+          "title": "无人生还"
+        },
+        {
+          "id": 44,
+          "title": "嫌疑人X的献身"
+        },
+        {
+          "id": 45,
+          "title": "利刃出鞘"
+        },
+        {
+          "id": 17,
+          "title": "致命魔术"
+        }
+      ],
+      "recall_at_5": 1.0,
+      "mrr_at_5": 1.0,
+      "latency_ms": 182.7077
+    },
+    {
+      "group": "语义相关、词面较弱",
+      "query": "一群人被隔绝在封闭地点，有人开始接连遇害",
+      "relevant": [
+        "无人生还",
+        "东方快车谋杀案"
+      ],
+      "mode": "exact",
+      "relevant_ids": [
+        43,
+        48
+      ],
+      "retrieved": [],
+      "recall_at_5": 0.0,
+      "mrr_at_5": 0.0,
+      "latency_ms": 0.1056
+    },
+    {
+      "group": "语义相关、词面较弱",
+      "query": "在宇宙里没有同伴，只能靠科学努力活下去",
+      "relevant": [
+        "火星救援"
+      ],
+      "mode": "hybrid",
+      "relevant_ids": [
+        11
+      ],
+      "retrieved": [
+        {
+          "id": 9,
+          "title": "三体"
+        },
+        {
+          "id": 7,
+          "title": "星际穿越"
+        },
+        {
+          "id": 11,
+          "title": "火星救援"
+        },
+        {
+          "id": 37,
+          "title": "一九八四"
+        },
+        {
+          "id": 38,
+          "title": "克拉拉与太阳"
+        }
+      ],
+      "recall_at_5": 1.0,
+      "mrr_at_5": 0.3333333333333333,
+      "latency_ms": 193.7458
+    },
+    {
+      "group": "语义相关、词面较弱",
+      "query": "想看适合下饭的户外番",
+      "relevant": [
+        "摇曳露营"
+      ],
+      "mode": "hybrid",
+      "relevant_ids": [
+        22
+      ],
+      "retrieved": [
+        {
+          "id": 22,
+          "title": "摇曳露营"
+        },
+        {
+          "id": 19,
+          "title": "小森林"
+        },
+        {
+          "id": 23,
+          "title": "岁月的童话"
+        },
+        {
+          "id": 2,
+          "title": "攻壳机动队"
+        },
+        {
+          "id": 30,
+          "title": "Discovery"
+        }
+      ],
+      "recall_at_5": 1.0,
+      "mrr_at_5": 1.0,
+      "latency_ms": 202.6205
+    },
+    {
+      "group": "语义相关、词面较弱",
+      "query": "想看不断重来同一天并学会善待身边人的作品",
+      "relevant": [
+        "土拨鼠之日"
+      ],
+      "mode": "hybrid",
+      "relevant_ids": [
+        15
+      ],
+      "retrieved": [
+        {
+          "id": 15,
+          "title": "土拨鼠之日"
+        },
+        {
+          "id": 38,
+          "title": "克拉拉与太阳"
+        },
+        {
+          "id": 19,
+          "title": "小森林"
+        },
+        {
+          "id": 42,
+          "title": "请出示证件"
+        },
+        {
+          "id": 16,
+          "title": "源代码"
+        }
+      ],
+      "recall_at_5": 1.0,
+      "mrr_at_5": 1.0,
+      "latency_ms": 200.315
+    },
+    {
+      "group": "语义相关、词面较弱",
+      "query": "有没有让人安静下来专心工作的声音",
+      "relevant": [
+        "Music for Airports"
+      ],
+      "mode": "hybrid",
+      "relevant_ids": [
+        25
+      ],
+      "retrieved": [
+        {
+          "id": 25,
+          "title": "Music for Airports"
+        },
+        {
+          "id": 28,
+          "title": "千与千寻原声带"
+        },
+        {
+          "id": 30,
+          "title": "Discovery"
+        },
+        {
+          "id": 29,
+          "title": "银翼杀手原声带"
+        },
+        {
+          "id": 6,
+          "title": "她"
+        }
+      ],
+      "recall_at_5": 1.0,
+      "mrr_at_5": 1.0,
+      "latency_ms": 201.9269
+    },
+    {
+      "group": "关键词强匹配",
+      "query": "盗梦空间",
+      "relevant": [
+        "盗梦空间"
+      ],
+      "mode": "semantic",
+      "relevant_ids": [
+        14
+      ],
+      "retrieved": [
+        {
+          "id": 14,
+          "title": "盗梦空间"
+        },
+        {
+          "id": 46,
+          "title": "十二宫"
+        },
+        {
+          "id": 10,
+          "title": "索拉里斯星"
+        },
+        {
+          "id": 7,
+          "title": "星际穿越"
+        },
+        {
+          "id": 16,
+          "title": "源代码"
+        }
+      ],
+      "recall_at_5": 1.0,
+      "mrr_at_5": 1.0,
+      "latency_ms": 179.8417
+    },
+    {
+      "group": "关键词强匹配",
+      "query": "银翼杀手2049",
+      "relevant": [
+        "银翼杀手2049"
+      ],
+      "mode": "keyword",
+      "relevant_ids": [
+        1
+      ],
+      "retrieved": [
+        {
+          "id": 1,
+          "title": "银翼杀手2049"
+        },
+        {
+          "id": 29,
+          "title": "银翼杀手原声带"
+        }
+      ],
+      "recall_at_5": 1.0,
+      "mrr_at_5": 1.0,
+      "latency_ms": 0.1397
+    }
+  ]
+}

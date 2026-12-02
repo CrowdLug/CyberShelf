@@ -27,7 +27,7 @@ Copy-Item .env.example .env
 .\.venv\Scripts\python.exe -m scripts.enrich_demo
 ```
 
-首次初始化会生成 `data/app.db`，导入 48 条演示作品，并把管理员账号和随机密码写到 `data/demo-account.txt`。用文本编辑器打开该文件查看你这台电脑的登录信息。再次运行初始化会保留已有演示账号的密码。
+首次初始化会生成 `data/app.db`，导入 48 条演示作品和预置关系，并把管理员账号和随机密码写到 `data/demo-account.txt`。用文本编辑器打开该文件查看你这台电脑的登录信息。再次运行初始化会保留已有演示账号密码和作品下架状态，跳过涉及已下架作品的预置关系。
 
 作品之间的关联来自人工维护的 `datasets/relations.tsv`（52 条边，覆盖全部 48 部作品，关系类型有 `INSPIRED_BY`、`REFERENCES`、`SIMILAR_TO`、`RELATED_TO`）。修改数据集后重建：
 
@@ -36,7 +36,7 @@ Copy-Item .env.example .env
 .\.venv\Scripts\python.exe -m scripts.build_links             # 幂等写入，并清理早期脚本生成的“演示关联”行
 ```
 
-脚本不触发数据库迁移，可以在服务运行期间安全执行。
+关联端点默认按标题定位。遇到同名作品时，脚本会列出候选，可用 `#作品ID:作品标题` 指定。脚本不触发数据库迁移，可以在服务运行期间执行。
 
 ### 3. 准备语义搜索（可选）
 
@@ -47,7 +47,14 @@ Copy-Item .env.example .env
 Test-Path .\models\bge-small-zh-v1.5\model.safetensors
 ```
 
-看到 `True` 后继续。下载来源见 [BAAI 模型文件](https://huggingface.co/BAAI/bge-small-zh-v1.5)。`.env.example` 与 `backend/config.py` 的默认值一致：模型路径 `models/bge-small-zh-v1.5`，Chroma 集合名 `cybershelf_items`。项目内没有这个模型目录时，`backend/config.py` 会回退到同级 `cyber-window/models/bge-small-zh-v1.5`。
+看到 `True` 后继续。未指定模型路径时，程序先找项目内的 `models/bge-small-zh-v1.5`，再找同级 `cyber-window/models/bge-small-zh-v1.5`。默认 Chroma 集合名带 SQLite 文件路径的哈希值。[BAAI 模型文件](https://huggingface.co/BAAI/bge-small-zh-v1.5)
+
+向量索引使用作品标题、中文类型、创作者、年份、标签和简介。升级已有馆藏时，重启 Web 和 Worker，在 Chroma 就绪后执行下列命令。第一条将旧格式的作品交给同步队列，待 Worker 完成后，第二条应显示 `missing`、`stale` 和 `orphan` 均为 0。
+
+```powershell
+.\.venv\Scripts\python.exe -m scripts.reconcile_vectors --all-users --repair
+.\.venv\Scripts\python.exe -m scripts.reconcile_vectors --all-users
+```
 
 ### 4. 启动并登录
 
@@ -80,7 +87,7 @@ CYBERSHELF_OLLAMA_URL=http://127.0.0.1:11434
 CYBERSHELF_OLLAMA_MODEL=qwen3:1.7b
 ```
 
-Gemini 联网回答可用自己的 `CYBERSHELF_GEMINI_API_KEY` 启用。问答页勾选联网授权后，才会发送问题和匹配作品的公开简介。无可用的生成服务时，页面使用馆藏摘要。
+Gemini 联网回答可用自己的 `CYBERSHELF_GEMINI_API_KEY` 启用。问答页勾选联网授权后，才会发送问题和匹配作品的公开标题、简介、创作者、年份和标签。无可用的生成服务时，页面使用馆藏摘要。
 
 ## 常见问题
 
@@ -94,7 +101,9 @@ Gemini 联网回答可用自己的 `CYBERSHELF_GEMINI_API_KEY` 启用。问答�
 
 ## 技术与目录
 
-SQLite 保存作品、权限、互动和索引任务，共 12 张关系表。建表脚本 `backend/db/schema.sql` 是唯一权威，14 个显式索引在 `backend/db/indexes.sql`，全文索引、触发器与巡检视图在 `backend/db/search_index.sql`；旧库由 `backend/database.py` 迁移，当前 `PRAGMA user_version=4`。FTS5 负责关键词检索，索引载荷是 `items.search_tokens`，由触发器与主表同步；递归 CTE 查询作品关联。默认模型 `bge-small-zh-v1.5` 生成 512 维文本向量，Chroma 提供相似度查询，混合检索用 RRF 合并候选。Worker 异步同步向量索引，Redis 缓存热榜，浏览器缓存带版本的界面资源。
+SQLite 保存作品、权限、互动、逐轮审核和索引任务，共 13 张关系表。建表定义在 `backend/db/schema.sql`，16 个显式索引在 `backend/db/indexes.sql`，FTS5、触发器与巡检视图在 `backend/db/search_index.sql`。旧库由 `backend/database.py` 事务迁移，当前 `PRAGMA user_version=6`。FTS5 以 `items.search_tokens` 为索引载荷。递归 CTE 按每一跳的作品可见范围展开，管理员可以关联不同作者的公开作品。
+
+馆藏按创建时间和作品 ID 双向翻页。问答中的明确书目问题直接查询 SQLite，开放问题使用混合检索。默认语义模型 `bge-small-zh-v1.5` 生成 512 维向量，后台 Worker 同步到 Chroma，混合搜索以加权 RRF 合并关键词和向量结果。Redis 缓存热榜。
 
 | 路径 | 内容 |
 |---|---|
@@ -110,9 +119,9 @@ SQLite 保存作品、权限、互动和索引任务，共 12 张关系表。建
 .\.venv\Scripts\python.exe -m scripts.benchmark_queries
 ```
 
-`tests/` 目录当前收集 86 项测试。命令里的解释器优先用项目根目录的 `.venv`；本机没有 `.venv` 时，改用 `data/runtime-python.txt` 记录的绝对路径。`--schema-diff` 会把新建库的结构与当前库逐项比对，结构漂移时直接报错退出。
+`tests/` 目录当前收集 90 项测试。命令里的解释器优先用项目根目录的 `.venv`；本机没有 `.venv` 时，改用 `data/runtime-python.txt` 记录的绝对路径。`--schema-diff` 会把新建库的结构与当前库逐项比对，结构漂移时直接报错退出。
 
-- [数据库 E-R 图（当前 12 张关系表）](docs/ER图.md)
+- [数据库 E-R 图（当前 13 张关系表）](docs/ER图.md)
 - [数据库设计与实施报告](docs/数据库设计与实施报告.md)
 - [产品介绍与验收报告](docs/产品介绍与验收报告.md)
 - [使用与验收指南](docs/使用与验收指南.md)

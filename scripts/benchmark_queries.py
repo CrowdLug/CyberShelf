@@ -4,40 +4,23 @@
 结果只在本机临时目录里生成，不接触 data/app.db。
 """
 import argparse
-import os
+from concurrent.futures import ThreadPoolExecutor
+from contextlib import closing
+from math import ceil
+from pathlib import Path
 import random
-import shutil
+import sqlite3
 import statistics
-import sys
-import tempfile
+from tempfile import TemporaryDirectory
+from threading import Event
 import time
 
-from backend.database import connect, initialize
-from backend.hot import RANKING
+import redis
 
-COLUMNS = ("id,title,item_type,version,cover_url,creator,release_year,tags,updated_at,"
-           "is_public,owner_id,view_count")
-# 改写前：一个 OR 把两段条件混在一起，只能整表扫描再排序。
-LIST_OR = f"""SELECT {COLUMNS} FROM items WHERE (owner_id=? OR is_public=1) AND deleted_at IS NULL
-              AND (? IS NULL OR item_type=?) ORDER BY updated_at DESC,id DESC LIMIT ? OFFSET ?"""
-# 改写后：拆成两段不相交的索引扫描，由归并器直接取本页。
-LIST_UNION = f"""SELECT {COLUMNS} FROM (
-                    SELECT {COLUMNS},created_at FROM items
-                        WHERE owner_id=? AND deleted_at IS NULL AND (? IS NULL OR item_type=?)
-                    UNION ALL
-                    SELECT {COLUMNS},created_at FROM items
-                        WHERE is_public=1 AND deleted_at IS NULL AND owner_id<>? AND (? IS NULL OR item_type=?)
-                ) ORDER BY updated_at DESC,id DESC LIMIT ? OFFSET ?"""
-LIST_KEYSET = f"""SELECT {COLUMNS} FROM (
-                    SELECT {COLUMNS},created_at FROM items
-                        WHERE owner_id=? AND deleted_at IS NULL AND (updated_at,id)<(?,?)
-                    UNION ALL
-                    SELECT {COLUMNS},created_at FROM items
-                        WHERE is_public=1 AND deleted_at IS NULL AND owner_id<>? AND (updated_at,id)<(?,?)
-                ) ORDER BY updated_at DESC,id DESC LIMIT ?"""
-CATEGORIES = """SELECT item_type,count(*) FROM items
-                WHERE (owner_id=? OR is_public=1) AND deleted_at IS NULL GROUP BY item_type"""
-
+from backend import hot
+from backend.api import ITEM_COLUMNS, item_window
+from backend.app import create_app
+from backend.database import connect, initialize, transaction
 
 def build(path, items, views, seed=20261117):
     initialize(path)
@@ -63,62 +46,133 @@ def build(path, items, views, seed=20261117):
     return db
 
 
-def median_ms(db, sql, params, repetitions):
-    db.execute(sql, params).fetchall()
+def measure(operation, repetitions):
+    operation()
     samples = []
     for _ in range(repetitions):
         start = time.perf_counter()
-        db.execute(sql, params).fetchall()
+        operation()
         samples.append((time.perf_counter() - start) * 1000)
-    return statistics.median(samples)
+    return statistics.median(samples), sorted(samples)[ceil(len(samples) * 0.95) - 1]
+
+
+def show(label, timings):
+    median, p95 = timings
+    print(f"{label:<36} 中位 {median:8.3f} ms  P95 {p95:8.3f} ms")
+
+
+def compare_pages(db, column, repeat):
+    baseline = f"""SELECT {ITEM_COLUMNS},{column} AS sort_time FROM items
+        WHERE (owner_id=? OR is_public=1) AND deleted_at IS NULL AND item_type=?
+        ORDER BY {column} DESC,id DESC LIMIT ? OFFSET ?"""
+    limit = 12
+    count = db.execute("""SELECT count(*) FROM items WHERE (owner_id=1 OR is_public=1)
+                          AND deleted_at IS NULL AND item_type='movie'""").fetchone()[0]
+    for offset in sorted({0, min(49 * limit, max(0, ((count - 1) // limit) * limit))}):
+        comparison = db.execute(baseline, (1, "movie", limit, offset)).fetchall()
+        expected = [row["id"] for row in comparison]
+        cases = {"基线": (baseline, (1, "movie", limit + 1, offset)),
+                 "正式页码": item_window(1, "movie", column, None, limit + 1, offset)}
+        if offset:
+            last = db.execute(baseline, (1, "movie", 1, offset - 1)).fetchone()
+            cases["正式游标"] = item_window(1, "movie", column, (last["sort_time"], last["id"]), limit + 1, 0)
+        for label, (sql, params) in cases.items():
+            assert [r["id"] for r in db.execute(sql, params).fetchmany(limit)] == expected
+            show(f"{column} 第 {offset // limit + 1} 页 {label}",
+                 measure(lambda: db.execute(sql, params).fetchall(), repeat))
+            plan = [row[3] for row in db.execute("EXPLAIN QUERY PLAN " + sql, params)]
+            print("  " + " | ".join(plan))
+
+
+def compare_catalog_requests(path, repeat):
+    app = create_app({"DB_PATH": path, "SECRET_KEY": "catalog-benchmark", "TESTING": True})
+    client = app.test_client()
+    with client.session_transaction() as session:
+        session["user_id"] = 1
+    url = "/api/items?sort=created&type=movie&limit=12"
+    previous = client.get(url + "&page=49").get_json()
+    if not previous["next_cursor"]:
+        return
+    by_page = url + "&page=50"
+    by_cursor = url + "&counts=0&after=" + previous["next_cursor"]
+    expected = client.get(by_page).get_json()["items"]
+    for label, address in [("页码与分类统计", by_page), ("游标续页", by_cursor)]:
+        def fetch():
+            result = client.get(address)
+            assert result.status_code == 200 and result.get_json()["items"] == expected
+        show("Flask 馆藏接口第 50 页 " + label, measure(fetch, repeat))
+
+
+def concurrent_comment(path, delay, locked):
+    ready = Event()
+
+    def rebuild():
+        with closing(connect(path)) as db:
+            if locked:
+                with transaction(db):
+                    hot.leaderboard(db)
+                    ready.set()
+                    time.sleep(delay)
+            else:
+                hot.leaderboard(db)
+                ready.set()
+                time.sleep(delay)
+
+    with ThreadPoolExecutor(max_workers=1) as pool:
+        worker = pool.submit(rebuild)
+        if not ready.wait(timeout=10):
+            worker.result()
+            raise TimeoutError("热榜聚合没有完成")
+        with closing(connect(path)) as db:
+            start = time.perf_counter()
+            with transaction(db):
+                row = db.execute("INSERT INTO comments(item_id,user_id,body) VALUES(1,1,'并发测量') RETURNING id").fetchone()
+            elapsed = (time.perf_counter() - start) * 1000
+            db.execute("DELETE FROM comments WHERE id=?", (row[0],))
+        worker.result()
+        return elapsed
 
 
 def main():
-    parser = argparse.ArgumentParser(description="对照作品列表与热榜查询的改写收益")
+    parser = argparse.ArgumentParser(description="测量正式列表查询和热榜重建时的并发写入")
     parser.add_argument("--items", type=int, default=20000)
     parser.add_argument("--views", type=int, default=300000)
     parser.add_argument("--repetitions", type=int, default=15)
+    parser.add_argument("--redis-url", help="可选，使用真实 Redis 测量详情统计命中")
+    parser.add_argument("--publish-delay-ms", type=int, default=50, help="模拟缓存发布延迟")
     args = parser.parse_args()
-
-    folder = os.path.join(tempfile.gettempdir(), "cybershelf-benchmark")
-    shutil.rmtree(folder, ignore_errors=True)
-    os.makedirs(folder)
-    path = os.path.join(folder, "benchmark.db")
-    db = build(path, args.items, args.views)
-    repeat = args.repetitions
-    size = os.path.getsize(path) / 1048576
-    owner = db.execute("SELECT count(*) FROM items WHERE owner_id=1").fetchone()[0]
-    public = db.execute("SELECT count(*) FROM items WHERE is_public=1 AND owner_id<>1").fetchone()[0]
-    print(f"数据集：{args.items} 作品（本人 {owner}、他人公开 {public}）、{args.views} 浏览日志，库 {size:.1f} MB")
-    print(f"计时：每组预热 1 次、正式计时 {repeat} 次取中位；单位为毫秒")
-    print()
-    old_rows = [row["id"] for row in db.execute(LIST_OR, (1, None, None, 24, 0))]
-    new_rows = [row["id"] for row in db.execute(LIST_UNION, (1, None, None, 1, None, None, 24, 0))]
-    print(f"  两种写法第 1 页返回的 {len(old_rows)} 条按 id 逐条相同：{old_rows == new_rows}")
-    old_deep = [row["id"] for row in db.execute(LIST_OR, (1, None, None, 24, 1176))]
-    new_deep = [row["id"] for row in db.execute(LIST_UNION, (1, None, None, 1, None, None, 24, 1176))]
-    print(f"  两种写法第 50 页返回的 {len(old_deep)} 条按 id 逐条相同：{old_deep == new_deep}")
-    print(f"  列表第 1 页      OR 写法 {median_ms(db, LIST_OR, (1, None, None, 24, 0), repeat):7.2f}"
-          f"  →  两段写法 {median_ms(db, LIST_UNION, (1, None, None, 1, None, None, 24, 0), repeat):7.2f}")
-    print(f"  列表第 50 页     OR 写法 {median_ms(db, LIST_OR, (1, None, None, 24, 1176), repeat):7.2f}"
-          f"  →  两段写法 {median_ms(db, LIST_UNION, (1, None, None, 1, None, None, 24, 1176), repeat):7.2f}")
-    cursor = db.execute("SELECT updated_at,id FROM items ORDER BY updated_at DESC,id DESC LIMIT 1 OFFSET 1176").fetchone()
-    print(f"  键集续页（同一位置）         {median_ms(db, LIST_KEYSET, (1, cursor[0], cursor[1], 1, cursor[0], cursor[1], 24), repeat):7.2f}")
-    print(f"  分类计数（未改写）           {median_ms(db, CATEGORIES, (1,), repeat):7.2f}")
-    if args.views:
-        print(f"  热榜全量聚合 RANKING        {median_ms(db, RANKING, (), max(3, repeat // 3)):7.2f}")
-        print("  单条统计（缓存命中）         一次 HGET 往返，量级 0.1–0.5")
-    print()
-    for label, sql, params in (
-        ("列表", LIST_UNION, (1, None, None, 1, None, None, 24, 0)),
-        ("分类", CATEGORIES, (1,)),
-        ("热榜", RANKING, ()),
-    ):
-        plan = [row[3] for row in db.execute("EXPLAIN QUERY PLAN " + sql, params)]
-        print(f"  {label}计划：" + " | ".join(plan))
-    db.close()
-    print(f"\n临时库：{path}")
+    if min(args.items, args.repetitions) < 1 or min(args.views, args.publish_delay_ms) < 0:
+        parser.error("作品和重复次数必须为正，浏览量和发布延迟必须非负")
+    with TemporaryDirectory(prefix="cybershelf-benchmark-") as directory:
+        path = Path(directory) / "benchmark.db"
+        with closing(build(path, args.items, args.views)) as db:
+            print(f"SQLite {sqlite3.sqlite_version}，{args.items} 部作品，{args.views} 条浏览，{args.repetitions} 次正式计时")
+            for column in ("created_at", "updated_at"):
+                compare_pages(db, column, args.repetitions)
+            compare_catalog_requests(path, args.repetitions)
+            show("正式热榜 SQLite 聚合", measure(lambda: hot.leaderboard(db), args.repetitions))
+            if args.redis_url:
+                config = {"REDIS_URL": args.redis_url, "DB_PATH": path}
+                try:
+                    rows = hot.rebuild(db, config)
+                    if rows:
+                        item_id = rows[0]["id"]
+                        show("详情统计 Redis 命中", measure(lambda: hot.stat(db, config, item_id), args.repetitions))
+                except redis.RedisError as error:
+                    print(f"Redis 测量失败：{error}")
+                finally:
+                    key = hot.key_for(config)
+                    try:
+                        hot.client(config).delete(key, key + ":stats", key + ":generation")
+                    except redis.RedisError:
+                        pass
+            print(f"并发评论写入，模拟热榜发布延迟 {args.publish_delay_ms} ms")
+            for locked in (True, False):
+                samples = sorted(concurrent_comment(path, args.publish_delay_ms / 1000, locked)
+                                 for _ in range(args.repetitions))
+                show("发布期间持写锁" if locked else "发布期间无 SQLite 写锁",
+                     (statistics.median(samples), samples[ceil(len(samples) * 0.95) - 1]))
 
 
 if __name__ == "__main__":
-    sys.exit(main())
+    main()

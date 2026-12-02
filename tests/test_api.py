@@ -16,7 +16,8 @@ from scripts.backup import copy_database
 def system(tmp_path):
     path = tmp_path / "app.db"
     app = create_app({"DB_PATH": path, "TESTING": True, "SECRET_KEY": "test",
-                      "REDIS_URL": "redis://127.0.0.1:1/0", "GEMINI_API_KEY": None, "OLLAMA_MODEL": ""})
+                      "REDIS_URL": "redis://127.0.0.1:1/0", "CHROMA_PORT": 1,
+                      "GEMINI_API_KEY": None, "OLLAMA_MODEL": ""})
     return app, path
 
 
@@ -202,6 +203,7 @@ def test_graph_cycles_parallel_paths_scoped_search_and_foreign_keys(system):
     assert [x["id"] for x in client.get(f"/api/search?q=银河&mode=exact&start={a}&depth=3").json["items"]] == [d]
     owner = client.get("/api/me").json["user"]["id"]
     with contextmanager_connection(path) as db:
+        db.execute("UPDATE items SET is_public=0 WHERE id=?", (outsider["id"],))
         with pytest.raises(sqlite3.IntegrityError):
             with transaction(db):
                 db.execute("INSERT INTO links(owner_id,from_item_id,to_item_id,relation_type) VALUES(?,?,?,?)",
@@ -212,6 +214,67 @@ def test_graph_cycles_parallel_paths_scoped_search_and_foreign_keys(system):
     assert all(c not in p["ids"] for p in client.get(uri).json["paths"])
 
 
+def test_published_submission_cross_author_graph(system):
+    app, path = system
+    admin, ah = account(app, "curator")
+    writer, wh = account(app, "contributor", admin=False)
+    reader, _ = account(app, "visitor", admin=False)
+    target = add(admin, ah, "编辑作品")["id"]
+    end = add(admin, ah, "终点")["id"]
+    submission = writer.post("/api/submissions", headers=wh, json={
+        "title":"投稿作品","description":"测试跨作者关联","item_type":"book"}).json["id"]
+    origin = admin.post(f"/api/admin/submissions/{submission}/review", headers=ah,
+                        json={"round":1,"decision":"approve"}).json["item_id"]
+    for a,b in [(origin,target),(target,end)]:
+        link = admin.post("/api/links", headers=ah, json={
+            "from_item_id":a,"to_item_id":b,"relation_type":"LINK"})
+        assert link.status_code == 201
+    graph_url = f"/api/items/{origin}/graph"
+    assert reader.get(graph_url).json["paths"][-1]["ids"] == [origin,target,end]
+    assert reader.get(f"/api/search?mode=exact&q=终点&start={origin}").json["items"][0]["id"] == end
+    with contextmanager_connection(path) as db:
+        db.execute("UPDATE items SET is_public=0 WHERE id=?", (target,))
+        assert db.execute("SELECT user_id FROM activity_logs WHERE action='link_create' AND item_id=?",
+                          (origin,)).fetchone()[0] == admin.get("/api/me").json["user"]["id"]
+    for client in [reader,writer]:
+        assert client.get(graph_url).json["paths"] == []
+        assert client.get(f"/api/items/{origin}/links").json["links"] == []
+        assert client.get(f"/api/search?mode=exact&q=终点&start={origin}").json["items"] == []
+
+
+def test_cursor_navigation_after_insert_and_catalog_answer(system):
+    app, _ = system
+    editor, headers = account(app, "editor")
+    for title in ("一","二","三","四"):
+        add(editor, headers, title)
+    url = "/api/items?sort=created&limit=2&type=movie"
+    first = editor.get(url).json
+    added = editor.post("/api/items",headers=headers,json=dict(title="记忆碎片", description="倒叙电影",
+        item_type="movie",creator="克里斯托弗·诺兰",release_year="2000")).json["item"]
+    second = editor.get(url + "&counts=0&after=" + first["next_cursor"]).json
+    assert [i["title"] for i in second["items"]] == ["二","一"] and second["total"] is None
+    assert editor.get(url + "&before=" + second["prev_cursor"]).json["items"] == first["items"]
+    answer = editor.post("/api/ask",headers=headers,json={"question":"诺兰在2000年拍的是哪部电影"}).json
+    assert answer["mode"] == "catalog" and answer["sources"][0]["id"] == added["id"]
+    assert "诺兰" in answer["answer"] and "2000" in answer["answer"]
+
+
+def test_graph_reports_truncation_only_when_an_extra_path_exists(system):
+    app, path = system
+    reader, _ = account(app, "path-reader", admin=False)
+    with contextmanager_connection(path) as db, transaction(db):
+        db.executemany("INSERT INTO items(id,owner_id,title,item_type,is_public) VALUES(?,1,?,'article',1)",
+                       [(i, f"作品{i}") for i in range(1, 503)])
+        db.executemany("INSERT INTO links(owner_id,from_item_id,to_item_id,relation_type) VALUES(1,1,?,'NEXT')",
+                       [(i,) for i in range(2, 502)])
+    full = reader.get("/api/items/1/graph?depth=1").get_json()
+    assert len(full["paths"]) == 500 and full["truncated"] is False
+    with contextmanager_connection(path) as db:
+        db.execute("INSERT INTO links(owner_id,from_item_id,to_item_id,relation_type) VALUES(1,1,502,'NEXT')")
+    overflow = reader.get("/api/items/1/graph?depth=1").get_json()
+    assert len(overflow["paths"]) == 500 and overflow["truncated"] is True
+
+
 def test_collections_and_snapshot_restore(system, tmp_path):
     app, source = system
     client, headers = account(app, "alice")
@@ -220,6 +283,11 @@ def test_collections_and_snapshot_restore(system, tmp_path):
     membership = f"/api/collections/{group['id']}/items/{item['id']}"
     assert client.post(membership, headers=headers).status_code == 200
     assert client.get("/api/collections").json["collections"][0]["items"][0]["id"] == item["id"]
+    second = client.post("/api/collections", headers=headers, json={"name": "想看"}).json["collection"]
+    page = client.get("/api/collections?limit=1&offset=1").json["collections"]
+    assert [row["id"] for row in page] == [second["id"]]
+    assert page[0]["items"] == []
+    assert client.get("/api/collections?offset=2").json["collections"] == []
     snapshot = copy_database(source, tmp_path / "backup.db")
     restored = copy_database(snapshot, tmp_path / "restored.db")
     assert client.delete(membership, headers=headers).status_code == 200
@@ -333,8 +401,13 @@ def test_submission_review_and_image_visibility(system):
     assert reader.post(uri,headers=rh,json={**body,"round":1}).status_code == 404
     assert writer.post(uri,headers=wh,json={**body,"round":1,"source_url":"https://example.org/work"}).status_code == 201
     assert admin.post(review,headers=ah,json=dict(decision="approve",round=1)).status_code == 409
-    approved = admin.post(review,headers=ah,json=dict(decision="approve",round=2))
+    assert admin.post(review,headers=ah,json=dict(decision="return",round=2,note="补充年份")).status_code == 200
+    assert writer.post(uri,headers=wh,json={**body,"round":2,"release_year":"2026"}).status_code == 201
+    approved = admin.post(review,headers=ah,json=dict(decision="approve",round=3))
     assert approved.status_code == 200
+    history = writer.get("/api/submissions").json["submissions"][0]["reviews"]
+    assert [(r["round"],r["decision"],r["note"]) for r in history] == [
+        (1,"returned","请补上来源"), (2,"returned","补充年份"), (3,"approved","")]
     assert admin.post(review,headers=ah,json=dict(decision="approve",round=2)).status_code == 409
     downloaded = reader.get(uri+"/file")
     assert downloaded.data == "作品正文".encode() and "attachment" in downloaded.headers["Content-Disposition"]
@@ -347,6 +420,12 @@ def test_submission_review_and_image_visibility(system):
         assert db.execute("SELECT count(*) FROM items").fetchone()[0] == 1
         assert db.execute("SELECT count(*) FROM sync_jobs WHERE target_version=1").fetchone()[0] == 1
     admin.delete(f"/api/items/{row['id']}",headers=ah,json={"version":2})
+    with contextmanager_connection(db_path) as db:
+        assert db.execute("SELECT owner_id FROM items WHERE id=?", (row["id"],)).fetchone()[0] == writer.get("/api/me").json["user"]["id"]
+        actions = db.execute("""SELECT action,user_id FROM activity_logs WHERE item_id=?
+                                AND action IN ('create','update','delete') ORDER BY id""", (row["id"],))
+        admin_id = admin.get("/api/me").json["user"]["id"]
+        assert [tuple(action) for action in actions] == [(name, admin_id) for name in ("create", "update", "delete")]
     assert reader.get(uri+"/cover").status_code == 404
     assert reader.get(uri+"/file").status_code == 404
 
@@ -423,7 +502,7 @@ def test_item_cursor_pagination_matches_page_mode(system):
     reader, _ = account(app, "reader", admin=False)
     ids = [add(editor, eh, f"续页作品{n}")["id"] for n in range(7)]
     with contextmanager_connection(path) as db:
-        db.execute("UPDATE items SET created_at=1700000000+id,updated_at=1700000000+id "
+        db.execute("UPDATE items SET created_at=1700000000,updated_at=1700000000 "
                    "WHERE id BETWEEN ? AND ?", (ids[0], ids[-1]))
         db.execute("UPDATE items SET is_public=0 WHERE id=?", (ids[3],))
     fields = {"id", "title", "item_type", "version", "cover_url", "creator", "release_year",
@@ -431,16 +510,17 @@ def test_item_cursor_pagination_matches_page_mode(system):
     paged = [row for page in (1, 2, 3) for row in reader.get(f"/api/items?limit=2&page={page}").json["items"]]
     assert paged and all(set(row) == fields for row in paged)
     assert ids[3] not in {row["id"] for row in paged}
-    walked, url = [], "/api/items?limit=2"
-    for _step in range(10):
-        page = reader.get(url).json
-        walked += page["items"]
-        if not page["items"]:
-            break
-        last = page["items"][-1]
-        url = f"/api/items?limit=2&after={last['updated_at']},{last['id']}"
-    assert [row["id"] for row in walked] == [row["id"] for row in paged]
-    assert len({row["id"] for row in walked}) == len(walked) == 6
+    for order in ("created", "updated"):
+        walked, cursor = [], None
+        for _ in range(4):
+            url = f"/api/items?limit=2&sort={order}" + (f"&after={cursor}" if cursor else "")
+            page = reader.get(url).json
+            walked += page["items"]
+            cursor = page["next_cursor"]
+            if not cursor:
+                break
+        assert [row["id"] for row in walked] == [row["id"] for row in paged]
+        assert len({row["id"] for row in walked}) == len(walked) == 6
     after = f"{walked[1]['updated_at']},{walked[1]['id']}"
     continued = reader.get(f"/api/items?limit=2&after={after}").json["items"]
     assert reader.get(f"/api/items?limit=2&after={after}&page=3").json["items"] == continued
@@ -470,6 +550,7 @@ def test_item_rank_reads_single_cached_stat(system, monkeypatch):
         def delete(self, *keys):
             return 1
 
+    monkeypatch.setattr("backend.hot.invalidate", lambda *_args: None)
     cached = json.dumps({"rank": 4, "heat": 88, "favorite_count": 6, "comment_count": 2})
     monkeypatch.setattr("backend.hot.client", lambda config: Cache({str(item["id"]): cached}))
 

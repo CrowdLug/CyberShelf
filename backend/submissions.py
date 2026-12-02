@@ -1,3 +1,4 @@
+import json
 from io import BytesIO
 from pathlib import PurePath
 import re
@@ -6,7 +7,7 @@ from flask import Blueprint, Response, abort, current_app, g, jsonify, request, 
 from PIL import Image, ImageOps, UnidentifiedImageError
 
 from backend import hot
-from backend.api import content, field, item_metadata, number, owner, page_args, payload, require_admin
+from backend.api import content, field, item_metadata, number, owner, page_args, page_response, payload, require_admin
 from backend.app import get_db
 from backend.database import transaction
 from backend.items import audit, insert_item
@@ -72,8 +73,8 @@ def work_file(file):
 def mine():
     limit, offset = page_args()
     rows = get_db().execute(LIST_SQL + " WHERE s.author_id=? ORDER BY s.updated_at DESC,s.id DESC LIMIT ? OFFSET ?",
-                            (owner(), limit, offset))
-    return jsonify(submissions=list(map(dict, rows)))
+                            (owner(), limit + 1, offset))
+    return submission_page(rows, limit, offset)
 
 
 @submission.get("/admin/submissions")
@@ -84,8 +85,21 @@ def queue():
     if status not in {"pending", "returned", "approved"}:
         abort(400, "未知审核状态")
     rows = get_db().execute(LIST_SQL + " WHERE s.status=? ORDER BY s.updated_at,s.id LIMIT ? OFFSET ?",
-                            (status, limit, offset))
-    return jsonify(submissions=list(map(dict, rows)))
+                            (status, limit + 1, offset))
+    return submission_page(rows, limit, offset)
+
+
+def submission_page(rows, limit, offset):
+    rows = [dict(row) for row in rows]
+    visible = {row["id"]: row for row in rows[:limit]}
+    for row in visible.values():
+        row["reviews"] = []
+    history = get_db().execute("""SELECT h.*,u.username AS reviewer FROM submission_reviews h
+        JOIN users u ON u.id=h.reviewer_id WHERE submission_id IN (SELECT value FROM json_each(?))
+        ORDER BY submission_id,round""", (json.dumps(list(visible)),))
+    for review in history:
+        visible[review["submission_id"]]["reviews"].append(dict(review))
+    return page_response("submissions", rows, limit, offset)
 
 
 @submission.post("/submissions")
@@ -179,12 +193,14 @@ def review(submission_id):
         status, item_id = "returned", None
         if action == "approve":
             cover_url = f"/api/submissions/{submission_id}/cover" if row["has_image"] else row["cover_url"]
-            item = insert_item(db, row["author_id"], row["title"], row["description"], row["item_type"],
+            item = insert_item(db, row["author_id"], row["title"], row["description"], row["item_type"], actor_id=owner(),
                                details=(row["creator"], row["release_year"], row["tags"], cover_url, row["source_url"]))
             status, item_id = "approved", item["id"]
         db.execute("""UPDATE submissions SET status=?,item_id=?,reviewer_id=?,note=?,updated_at=unixepoch()
                       WHERE id=?""", (status, item_id, owner(), note, submission_id))
         audit(db, owner(), "review_"+status, item_id, str(submission_id))
+        db.execute("""INSERT INTO submission_reviews(submission_id,round,decision,reviewer_id,note)
+                      VALUES(?,?,?,?,?)""", (submission_id, expected, status, owner(), note))
     if item_id:
         hot.invalidate(current_app.config)
     return jsonify(status=status, item_id=item_id)

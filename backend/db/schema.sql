@@ -62,7 +62,7 @@ CREATE TABLE IF NOT EXISTS links (
     CHECK(from_item_id <> to_item_id),
     UNIQUE(owner_id, from_item_id, to_item_id, relation_type),
     FOREIGN KEY(owner_id, from_item_id) REFERENCES items(owner_id, id),
-    FOREIGN KEY(owner_id, to_item_id) REFERENCES items(owner_id, id)
+    FOREIGN KEY(to_item_id) REFERENCES items(id)
 );
 
 CREATE TABLE IF NOT EXISTS item_revisions (
@@ -142,4 +142,14 @@ CREATE TABLE IF NOT EXISTS submissions (
 CREATE TABLE IF NOT EXISTS submission_files (
     submission_id INTEGER PRIMARY KEY REFERENCES submissions(id) ON DELETE CASCADE,
     filename TEXT NOT NULL, mime TEXT NOT NULL, content BLOB NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS submission_reviews (
+    submission_id INTEGER NOT NULL REFERENCES submissions(id) ON DELETE CASCADE,
+    round INTEGER NOT NULL CHECK(typeof(round)='integer' AND round>=1),
+    decision TEXT NOT NULL CHECK(decision IN ('returned','approved')),
+    reviewer_id INTEGER NOT NULL REFERENCES users(id),
+    note TEXT NOT NULL,
+    reviewed_at INTEGER NOT NULL DEFAULT (unixepoch()),
+    PRIMARY KEY(submission_id,round)
 );

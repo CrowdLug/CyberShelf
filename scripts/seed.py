@@ -2,6 +2,7 @@ import argparse
 import secrets
 import sqlite3
 from collections import defaultdict
+from contextlib import closing
 from pathlib import Path
 
 from werkzeug.security import generate_password_hash
@@ -15,7 +16,7 @@ from scripts.enrich_demo import catalog_details
 def legacy_rows(path):
     if not path or not path.is_file():
         return []
-    with sqlite3.connect(path.resolve().as_uri() + "?mode=ro", uri=True) as db:
+    with closing(sqlite3.connect(path.resolve().as_uri() + "?mode=ro", uri=True)) as db:
         return db.execute("SELECT id,title,coalesce(description,''),category FROM item ORDER BY id").fetchall()
 
 
@@ -38,7 +39,8 @@ def seed(config, username, password=None, legacy=None, write_credentials=False):
             if not account["is_admin"]:
                 raise SystemExit("演示账户名已被普通账户占用，请选其他用户名。")
 
-        existing = {r["title"]: r for r in db.execute("SELECT * FROM items WHERE owner_id=?", (owner,))}
+        rows = db.execute("SELECT * FROM items WHERE owner_id=? ORDER BY deleted_at IS NULL,id", (owner,))
+        existing = {row["title"]: row for row in rows}
         if not existing:
             categories = {"电影":"movie", "小说":"book", "书籍":"book", "音乐":"music", "游戏":"game", "文章":"article"}
             for item_id, title, description, category in legacy_rows(legacy):
@@ -61,11 +63,16 @@ def seed(config, username, password=None, legacy=None, write_credentials=False):
             group = db.execute("SELECT id FROM collections WHERE owner_id=? AND name=?", (owner,topic)).fetchone()[0]
             db.executemany("INSERT OR IGNORE INTO collection_items(owner_id,collection_id,item_id) VALUES(?,?,?)",
                           ((owner,group,item_id) for item_id in ids))
-        from scripts.build_links import apply as apply_links
+        from scripts.build_links import apply as apply_links, load as load_links
         from scripts.catalog_covers import apply_covers
         apply_covers(db, owner)
         # 作品关联来自 datasets/relations.tsv（人工维护），不再按分组顺序机械连边。
-        links = apply_links(db, owner)
+        retired = {title for title, item in existing.items() if item["deleted_at"] is not None}
+        edges = load_links()
+        active_edges = [edge for edge in edges if edge["from"] not in retired and edge["to"] not in retired]
+        links = apply_links(db, owner, active_edges)
+        if len(active_edges) < len(edges):
+            print(f"跳过涉及已下架作品的预置关联 {len(edges) - len(active_edges)} 条")
         if links["uncovered"]:
             print("没有关联的作品：" + "、".join(links["uncovered"]))
     if generated and write_credentials:

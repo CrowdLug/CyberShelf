@@ -4,6 +4,8 @@ CREATE INDEX IF NOT EXISTS idx_items_hot ON items(owner_id, view_count DESC, id 
 CREATE INDEX IF NOT EXISTS idx_items_type ON items(owner_id, item_type, id) WHERE deleted_at IS NULL;
 -- 公开馆藏按更新时间取首页：让 (owner_id OR is_public) 的查询能拆成两段索引扫描。
 CREATE INDEX IF NOT EXISTS idx_items_public_recent ON items(updated_at DESC, id DESC) WHERE deleted_at IS NULL AND is_public = 1;
+CREATE INDEX IF NOT EXISTS idx_items_created ON items(owner_id, created_at DESC, id DESC) WHERE deleted_at IS NULL;
+CREATE INDEX IF NOT EXISTS idx_items_public_created ON items(created_at DESC, id DESC) WHERE deleted_at IS NULL AND is_public = 1;
 CREATE INDEX IF NOT EXISTS idx_links_cover ON links(owner_id, from_item_id, relation_type, to_item_id);
 CREATE INDEX IF NOT EXISTS idx_links_target ON links(owner_id, to_item_id);
 CREATE INDEX IF NOT EXISTS idx_sync_queue ON sync_jobs(status, next_run_at, id);

@@ -9,9 +9,10 @@ from backend.database import connect, contextmanager_connection, initialize
 from backend.graph import SCOPE_SQL
 from backend.hot import RANKING
 from backend.search import tokens_for
-from scripts.check_database import schema_diff, structure
+from scripts.check_database import schema_diff, structure, verify
 
 TRIGGERS = {
+    "links_public_ai", "links_public_au",
     "items_fts_ai", "items_fts_ad", "items_fts_au", "items_timestamps_ai", "items_timestamps_au",
 }
 VIEWS = {"v_item_public", "v_anomaly"}
@@ -102,19 +103,19 @@ def plan_db(tmp_path_factory):
         connection.close()
 
 
-def test_initialize_reaches_v4_and_is_idempotent(tmp_path):
+def test_initialize_reaches_v6_and_is_idempotent(tmp_path):
     path = tmp_path / "app.db"
     initialize(path)
     first = structure(path)
     initialize(path)
     assert structure(path) == first
     with contextmanager_connection(path) as db:
-        assert db.execute("PRAGMA user_version").fetchone()[0] == 4
-        assert len(objects(db, "table")) == 13  # 12 张关系表 + item_fts
-        assert len(objects(db, "trigger")) == 5
+        assert db.execute("PRAGMA user_version").fetchone()[0] == 6
+        assert len(objects(db, "table")) == 14
+        assert set(objects(db, "trigger")) == TRIGGERS
         assert set(objects(db, "view")) == VIEWS
         explicit = [name for name in objects(db, "index") if name.startswith("idx_")]
-        assert len(explicit) == 14
+        assert len(explicit) == 16
     try:
         compared = schema_diff(path)
     except SystemExit as drift:  # schema_diff 用 SystemExit 报告结构漂移
@@ -122,7 +123,7 @@ def test_initialize_reaches_v4_and_is_idempotent(tmp_path):
     assert compared == len(first)
 
 
-def test_v3_database_is_migrated_to_v4(tmp_path):
+def test_v3_database_is_migrated_to_v6(tmp_path):
     path = tmp_path / "legacy.db"
     initialize(path)
     with contextmanager_connection(path) as db:
@@ -143,7 +144,7 @@ def test_v3_database_is_migrated_to_v4(tmp_path):
         before = db.execute("SELECT count(*) FROM items").fetchone()[0]
     initialize(path)
     with contextmanager_connection(path) as db:
-        assert db.execute("PRAGMA user_version").fetchone()[0] == 4
+        assert db.execute("PRAGMA user_version").fetchone()[0] == 6
         assert set(objects(db, "trigger")) == TRIGGERS
         assert set(objects(db, "view")) == VIEWS
         assert "content=" in db.execute(
@@ -154,6 +155,48 @@ def test_v3_database_is_migrated_to_v4(tmp_path):
         assert fts_hits(db, "银河") == [1]
         assert db.execute("SELECT count(*) FROM item_fts WHERE search_tokens<>''").fetchone()[0] == 2
         db.execute("INSERT INTO item_fts(item_fts) VALUES('integrity-check')")
+
+
+def test_schema_diff_catches_same_name_index_with_wrong_columns(tmp_path):
+    path = tmp_path / "app.db"
+    initialize(path)
+    with contextmanager_connection(path) as db:
+        definition = db.execute("SELECT sql FROM sqlite_schema WHERE name='idx_links_cover'").fetchone()[0]
+        db.execute("DROP INDEX idx_links_cover")
+        db.execute(definition)
+    assert schema_diff(path)
+    with contextmanager_connection(path) as db:
+        db.execute("DROP INDEX idx_links_cover")
+        db.execute("CREATE INDEX idx_links_cover ON links(reason)")
+    with pytest.raises(SystemExit, match="idx_links_cover"):
+        schema_diff(path)
+
+
+def test_v4_repairs_metadata_terms_and_deleted_items(tmp_path):
+    path = tmp_path / "app.db"
+    initialize(path)
+    with contextmanager_connection(path) as db:
+        seed(db)
+        db.execute("UPDATE items SET creator='myauthor',tags='mytag',release_year='1999' WHERE id=1")
+        db.execute("UPDATE items SET deleted_at=unixepoch() WHERE id=2")
+        db.execute("PRAGMA user_version=4")
+    initialize(path)
+    assert verify(path)[1] == 2
+    with contextmanager_connection(path) as db:
+        for term in ("myauthor", "mytag", "1999"):
+            assert fts_hits(db, term) == [1]
+        assert fts_hits(db, "深海") == []
+        assert db.execute("SELECT search_tokens FROM items WHERE id=2").fetchone()[0] == ""
+
+
+def test_verify_detects_missing_postings(tmp_path):
+    path = tmp_path / "app.db"
+    initialize(path)
+    with contextmanager_connection(path) as db:
+        seed(db)
+        db.execute("INSERT INTO item_fts(item_fts) VALUES('delete-all')")
+    with pytest.raises(sqlite3.DatabaseError):
+        verify(path)
 
 
 def test_fts_integrity_check_passes_on_clean_database(seeded):
@@ -206,6 +249,12 @@ def test_insert_rejects_updated_at_before_created_at(db):
 
 
 PLAN_CASES = [
+    pytest.param("idx_items_created", "SELECT id,title FROM items WHERE owner_id=? AND deleted_at IS NULL "
+                 "AND (created_at,id)<(?,?) ORDER BY created_at DESC,id DESC LIMIT 12",
+                 (1,500,500), id="idx_items_created"),
+    pytest.param("idx_items_public_created", "SELECT id,title FROM items WHERE is_public=1 AND deleted_at IS NULL "
+                 "AND (created_at,id)>(?,?) ORDER BY created_at,id LIMIT 12",
+                 (500,500), id="idx_items_public_created"),
     pytest.param("idx_items_recent",
                  "SELECT * FROM items WHERE owner_id=? AND deleted_at IS NULL "
                  "ORDER BY updated_at DESC, id DESC LIMIT 5",
@@ -219,7 +268,7 @@ PLAN_CASES = [
                  "AND deleted_at IS NULL ORDER BY id LIMIT 5",
                  (1, "movie"), id="idx_items_type"),
     pytest.param("idx_links_cover", SCOPE_SQL.format(relation_filter=""),
-                 dict(owner=1, start=1, depth=3, public_only=0), id="idx_links_cover"),
+                 dict(owner=1, start=1, depth=3, viewer=1), id="idx_links_cover"),
     pytest.param("idx_links_target", "SELECT id FROM links WHERE owner_id=? AND to_item_id=?",
                  (1, 2), id="idx_links_target"),
     pytest.param("idx_sync_queue",

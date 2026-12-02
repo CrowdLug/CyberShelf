@@ -11,6 +11,11 @@ _model_lock = Lock()
 
 
 _COLLECTIONS = "/api/v2/tenants/default_tenant/databases/default_database/collections"
+# Increment when the text indexed for an unchanged SQLite item changes.
+DOCUMENT_FORMAT = 2
+QUERY_INSTRUCTION = "为这个句子生成表示以用于检索相关文章："
+_TYPE_LABELS = {"movie": "电影", "book": "图书", "music": "音乐", "article": "文章",
+                "game": "游戏", "other": "其他"}
 
 
 class VectorUnavailable(RuntimeError):
@@ -50,12 +55,25 @@ def embedding(text, config, *, cache_query=False):
         raise VectorUnavailable(f"BGE 编码失败：{error}") from error
 
 
+def query_embedding(query, config):
+    return embedding(QUERY_INSTRUCTION + query, config, cache_query=True)
+
+
 def document(item):
-    return (
-        f"标题：{item['title']}\n"
-        f"类型：{item['item_type']}\n"
-        f"描述：{item['description'] or ''}"
+    fields = (
+        ("标题", item["title"]),
+        ("类型", _TYPE_LABELS[item["item_type"]]),
+        ("创作者", item["creator"]),
+        ("年份", item["release_year"]),
+        ("标签", item["tags"]),
+        ("简介", item["description"]),
     )
+    return "\n".join(f"{label}：{value.strip()}" for label, value in fields if value and value.strip())
+
+
+def is_current(metadata, item):
+    return bool(metadata and metadata.get("document_format") == DOCUMENT_FORMAT
+                and metadata.get("embedding_version") == item["version"])
 
 
 @contextmanager

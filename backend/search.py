@@ -83,7 +83,7 @@ def _semantic(db, config, owner_id, query, scope, params, limit):
     if not ids:
         return []
     with vector.collection(config) as collection:
-        query_vector = vector.embedding(query, config, cache_query=True)
+        query_vector = vector.query_embedding(query, config)
         batch_size = min(len(ids), limit)
         while True:
             result = collection.query(
@@ -102,21 +102,22 @@ def _semantic(db, config, owner_id, query, scope, params, limit):
             ranked = []
             for item_id, metadata in zip(found_ids, result["metadatas"][0]):
                 row = by_id.get(item_id)
-                if row and metadata and metadata.get("embedding_version") == row["version"]:
+                if row and vector.is_current(metadata, row):
                     ranked.append(row)
             if len(ranked) >= limit or len(found_ids) < batch_size or batch_size == len(ids):
                 return ranked[:limit]
             batch_size = min(len(ids), batch_size * 2)
 
 
-def reciprocal_rank_fusion(rankings, limit):
+def reciprocal_rank_fusion(lexical, semantic, limit):
     scores = {}
     records = {}
-    for ranking in rankings:
+    # Favor semantic matches while allowing strong FTS5 hits to lift a candidate.
+    for ranking, weight in ((lexical, 1), (semantic, 2)):
         for rank, item in enumerate(ranking, start=1):
             item_id = item["id"]
             records[item_id] = item
-            scores[item_id] = scores.get(item_id, 0) + 1 / (60 + rank)
+            scores[item_id] = scores.get(item_id, 0) + weight / (10 + rank)
     ranked = sorted(scores, key=lambda item_id: (-scores[item_id], item_id))
     return [dict(records[item_id], score=scores[item_id]) for item_id in ranked[:limit]]
 
@@ -144,4 +145,4 @@ def search(db, config, owner_id, query, mode, allowed_ids=None, limit=10, *, vie
         return semantic, mode
 
     lexical = _keyword(db, query, scope, params, candidates)
-    return reciprocal_rank_fusion((lexical, semantic), limit), mode
+    return reciprocal_rank_fusion(lexical, semantic, limit), mode

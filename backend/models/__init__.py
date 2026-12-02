@@ -51,11 +51,16 @@ class SubmissionFile:
     pass
 
 
+class SubmissionReview:
+    pass
+
+
 TABLES = {
     "users": User, "items": Item, "collections": Collection, "collection_items": CollectionItem,
     "links": Link, "item_revisions": ItemRevision, "sync_jobs": SyncJob, "activity_logs": ActivityLog,
     "favorites": Favorite, "comments": Comment,
     "submissions": Submission, "submission_files": SubmissionFile,
+    "submission_reviews": SubmissionReview,
 }
 
 

@@ -1,0 +1,79 @@
+{
+  "storage": "独立的临时 SQLite 数据库与真实 Chroma HTTP 集合",
+  "model": "bge-small-zh-v1.5",
+  "method": "Flask 测试客户端调用真实业务 API。T_request 从发请求至 HTTP 响应，T_sync 从响应后至 Worker 完成，包含故障等待和中途校验。补偿场景没有业务写请求，计时从触发补偿开始。",
+  "results": [
+    {
+      "scenario": "创建并同步 V1",
+      "request_ms": 394.0312,
+      "sync_ms": 27996.5944,
+      "cold_model": true,
+      "passed": true
+    },
+    {
+      "scenario": "连续更新 V2 → V3",
+      "request_ms": 15.5846,
+      "v2_request_ms": 29.8816,
+      "sync_ms": 1493.9444,
+      "stale_hidden": true,
+      "superseded_status": "skipped",
+      "passed": true
+    },
+    {
+      "scenario": "Chroma 端口不可达及恢复",
+      "request_ms": 17.0951,
+      "sync_ms": 5967.8582,
+      "fallback": "keyword",
+      "failed_attempts": 1,
+      "passed": true
+    },
+    {
+      "scenario": "Worker 领取后强制退出并恢复",
+      "request_ms": 14.897,
+      "sync_ms": 1810.6892,
+      "worker_exit_code": 91,
+      "recovery_lease_sec": 1,
+      "attempts": 2,
+      "passed": true
+    },
+    {
+      "scenario": "同版本幂等重放",
+      "sync_ms": 402.5329,
+      "vectors_after": 1,
+      "passed": true
+    },
+    {
+      "scenario": "索引核对与修复",
+      "sync_ms": 878.9186,
+      "before": {
+        "missing": 0,
+        "stale": 1,
+        "orphan": 1,
+        "queued": 0,
+        "removed": 0
+      },
+      "repair": {
+        "missing": 0,
+        "stale": 1,
+        "orphan": 1,
+        "queued": 1,
+        "removed": 1
+      },
+      "after": {
+        "missing": 0,
+        "stale": 0,
+        "orphan": 0,
+        "queued": 0,
+        "removed": 0
+      },
+      "passed": true
+    },
+    {
+      "scenario": "软删除和向量清理",
+      "request_ms": 19.718,
+      "sync_ms": 548.0393,
+      "stale_hidden": true,
+      "passed": true
+    }
+  ]
+}

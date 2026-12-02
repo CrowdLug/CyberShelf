@@ -4,7 +4,7 @@
 删除早先生成的"演示关联"行，并按 (owner, from, to, relation) 幂等写入。
 """
 import argparse
-from collections import Counter
+from collections import Counter, defaultdict
 
 from backend.config import ROOT, settings
 from backend.database import contextmanager_connection, transaction
@@ -40,16 +40,45 @@ def load(path=DATASET):
     return edges
 
 
+def catalog(db, owner_id):
+    rows = db.execute("""SELECT id,title,item_type FROM items
+                         WHERE owner_id=? AND deleted_at IS NULL ORDER BY id""", (owner_id,)).fetchall()
+    by_title = defaultdict(list)
+    by_id = {row["id"]: row for row in rows}
+    for row in rows:
+        by_title[row["title"]].append(row)
+    return by_title, by_id
+
+
+def resolve_edges(db, owner_id, edges):
+    by_title, by_id = catalog(db, owner_id)
+    resolved = {}
+    for endpoint in sorted({edge[key] for edge in edges for key in ("from", "to")}):
+        prefix, separator, title = endpoint.partition(":")
+        if prefix.startswith("#") and prefix[1:].isascii() and prefix[1:].isdigit() and separator:
+            found = by_id.get(int(prefix[1:]))
+            matches = [found] if found and found["title"] == title else []
+        else:
+            matches = by_title.get(endpoint, [])
+        if not matches:
+            raise ValueError(f"馆藏找不到作品：{endpoint}")
+        if len(matches) > 1:
+            choices = "、".join(f"#{row['id']}:{row['title']}（{row['item_type']}）" for row in matches)
+            raise ValueError(f"作品标题有歧义：{endpoint}。请使用编号和标题指定：{choices}")
+        resolved[endpoint] = matches[0]["id"]
+    seen = set()
+    for edge in edges:
+        source, target = (resolved[edge[key]] for key in ("from", "to"))
+        key = (source, target, edge["relation"])
+        if source == target or key in seen:
+            raise ValueError(f"解析后存在自关联或重复关联：{edge['from']} → {edge['to']}")
+        seen.add(key)
+    return resolved, by_id
+
+
 def apply(db, owner_id, edges=None, prune=True):
     edges = load() if edges is None else edges
-    items = {
-        row["title"]: row["id"]
-        for row in db.execute("SELECT id,title FROM items WHERE owner_id=? AND deleted_at IS NULL", (owner_id,))
-    }
-    referenced = {edge["from"] for edge in edges} | {edge["to"] for edge in edges}
-    missing = sorted(referenced - set(items))
-    if missing:
-        raise ValueError("以下作品不在该账号的馆藏里：" + "、".join(missing))
+    items, catalog_items = resolve_edges(db, owner_id, edges)
     removed = 0
     if prune:
         removed = db.execute(
@@ -72,7 +101,7 @@ def apply(db, owner_id, edges=None, prune=True):
         "inserted": inserted,
         "skipped": len(edges) - inserted,
         "removed": removed,
-        "uncovered": sorted(title for title, item_id in items.items() if item_id not in covered),
+        "uncovered": sorted(row["title"] for item_id, row in catalog_items.items() if item_id not in covered),
         "relations": Counter(edge["relation"] for edge in edges),
     }
 
@@ -104,17 +133,17 @@ def main():
         if owner is None:
             raise SystemExit(f"找不到账号 {args.username}，请先运行 python -m scripts.seed")
         if args.dry_run:
-            items = {
-                row["title"]
-                for row in db.execute("SELECT title FROM items WHERE owner_id=? AND deleted_at IS NULL", (owner["id"],))
-            }
-            missing = sorted(({edge["from"] for edge in edges} | {edge["to"] for edge in edges}) - items)
-            if missing:
-                raise SystemExit("以下作品不在馆藏里：" + "、".join(missing))
+            try:
+                _, items = resolve_edges(db, owner["id"], edges)
+            except ValueError as error:
+                raise SystemExit(str(error)) from error
             print(f"校验通过：{len(edges)} 条关联，{len(items)} 部作品")
             return
-        with transaction(db):
-            result = apply(db, owner["id"], edges, prune=not args.keep_synthetic)
+        try:
+            with transaction(db):
+                result = apply(db, owner["id"], edges, prune=not args.keep_synthetic)
+        except ValueError as error:
+            raise SystemExit(str(error)) from error
     report(result)
 
 

@@ -1,0 +1,30 @@
+{
+  "items": 10000,
+  "owners": 10,
+  "dimensions": 1024,
+  "repetitions": 30,
+  "method": "真实 Chroma HTTP 和 SQLite 权限过滤，合成查询与文档向量，每组预热一次，计时含回表和本地 HTTP，不含模型推理。",
+  "measurements": [
+    {
+      "public_percent": 10,
+      "visible_items": 1900,
+      "median_request_bytes": 33268,
+      "median_ms": 57.806,
+      "p95_ms": 101.216
+    },
+    {
+      "public_percent": 50,
+      "visible_items": 5500,
+      "median_request_bytes": 58072,
+      "median_ms": 39.072,
+      "p95_ms": 79.284
+    },
+    {
+      "public_percent": 90,
+      "visible_items": 9100,
+      "median_request_bytes": 82876,
+      "median_ms": 39.377,
+      "p95_ms": 88.067
+    }
+  ]
+}

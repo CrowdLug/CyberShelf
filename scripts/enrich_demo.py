@@ -2,7 +2,6 @@
 from backend.config import ROOT, settings
 from backend.database import contextmanager_connection, initialize, transaction
 from backend.items import record_change
-from backend.search import tokens_for
 
 
 def catalog_details():
@@ -28,8 +27,7 @@ def main():
                 RETURNING *
             """, dict(title=title, creator=creator, year=year, tags=tags)).fetchall()
             for row in rows:
-                text = " ".join(row[key] for key in ("description", "creator", "release_year", "tags"))
-                record_change(db, row, "update", tokens_for(title, text, row["item_type"]))
+                record_change(db, row, "update", actor_id=row["owner_id"])
 
 
 if __name__ == "__main__":

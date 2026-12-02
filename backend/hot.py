@@ -72,30 +72,36 @@ def _has_activity(db, item_id):
 
 
 def rebuild(db, config, _owner=None):
-    from backend.database import transaction
-
     key = key_for(config)
-    with transaction(db):
+    generation = key + ":generation"
+    with client(config).pipeline() as batch:
+        batch.watch(generation)
+        # The SELECT has its own SQLite read snapshot. Redis publication must
+        # still match the generation observed before reading that snapshot.
         rows = leaderboard(db)
-        with client(config).pipeline() as batch:
-            batch.delete(key, key + ":stats")
-            if rows:
-                batch.zadd(key, {str(row["id"]): row["rank"] for row in rows})
-                batch.hset(key+":stats", mapping={str(row["id"]): json.dumps(
-                    {name: row[name] for name in ("rank", "heat", "favorite_count", "comment_count")}
-                ) for row in rows})
-                batch.expire(key, 30)
-            else:
-                batch.hset(key + ":stats", "_empty", "1")
-            batch.expire(key + ":stats", 30)
-            batch.execute()
+        batch.multi()
+        batch.incr(generation)
+        batch.delete(key, key + ":stats")
+        if rows:
+            batch.zadd(key, {str(row["id"]): row["rank"] for row in rows})
+            batch.hset(key + ":stats", mapping={str(row["id"]): json.dumps(
+                {name: row[name] for name in ("rank", "heat", "favorite_count", "comment_count")}
+            ) for row in rows})
+            batch.expire(key, 30)
+        else:
+            batch.hset(key + ":stats", "_empty", "1")
+        batch.expire(key + ":stats", 30)
+        batch.execute()
     return rows
 
 
 def invalidate(config, _owner=None):
     key = key_for(config)
     try:
-        client(config).delete(key, key + ":stats")
+        with client(config).pipeline() as batch:
+            batch.incr(key + ":generation")
+            batch.delete(key, key + ":stats")
+            batch.execute()
     except redis.RedisError:
         pass
 

@@ -69,7 +69,7 @@ def test_curated_relations_are_traversable(catalog):
     apply(db, 1)
     db.commit()
     start = db.execute("SELECT id FROM items WHERE title='黑客帝国'").fetchone()[0]
-    found = paths(db, 1, start, 1)
+    found = paths(db, 1, start, 1, viewer_id=1)
     assert found, "三跳以内应能沿关联找到相邻作品"
     assert all(path["depth"] >= 1 for path in found)
     relations = {relation for path in found for relation in path["relations"]}
@@ -81,3 +81,15 @@ def test_missing_title_is_reported(catalog):
     edges = load()[:1]
     with pytest.raises(ValueError):
         apply(db, 1, [{"from": "不存在的作品", "to": edges[0]["to"], "relation": "RELATED_TO", "reason": "x"}])
+
+
+def test_same_title_requires_explicit_id(catalog):
+    edge = load()[0]
+    original = catalog.execute("SELECT id FROM items WHERE title=?", (edge["from"],)).fetchone()[0]
+    duplicate = insert_item(catalog, 1, edge["from"], "图书版", "book")
+    with pytest.raises(ValueError, match="标题有歧义"):
+        apply(catalog, 1, [edge])
+    assert catalog.execute("SELECT count(*) FROM links").fetchone()[0] == 0
+    for item_id in (original, duplicate["id"]):
+        apply(catalog, 1, [{**edge, "from": f"#{item_id}:{edge['from']}"}])
+    assert {row[0] for row in catalog.execute("SELECT from_item_id FROM links")} == {original, duplicate["id"]}

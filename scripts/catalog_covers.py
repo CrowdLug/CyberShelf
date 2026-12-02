@@ -3,7 +3,6 @@ import csv
 from backend.config import ROOT, settings
 from backend.database import contextmanager_connection, transaction
 from backend.items import record_change
-from backend.search import tokens_for
 
 
 def apply_covers(db, owner):
@@ -19,8 +18,7 @@ def apply_covers(db, owner):
                 AND is_public=1 AND deleted_at IS NULL AND cover_url='' RETURNING *""",
                 ("/static/images/originals/"+filename,page,owner,title,kind)).fetchone()
             if row:
-                text = " ".join(row[key] for key in ("description","creator","release_year","tags"))
-                record_change(db,row,"update",tokens_for(row["title"],text,kind))
+                record_change(db, row, "update", actor_id=row["owner_id"])
                 count += 1
     return count
 

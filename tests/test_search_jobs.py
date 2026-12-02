@@ -72,12 +72,12 @@ def test_search_checks_scope_before_ranking_and_excludes_stale_vectors(environme
     db.execute("UPDATE items SET deleted_at=unixepoch() WHERE id=?", (gone,))
     index = config["VECTOR_COLLECTION"]
     index.records = {
-        str(item_id): {"owner_id": owner_id, "embedding_version": 1}
+        str(item_id): {"owner_id": owner_id, "embedding_version": 1, "document_format": vector.DOCUMENT_FORMAT}
         for item_id, owner_id in [(stale, 1), (fresh, 1), (foreign, 2), (gone, 1)]
     }
     hits, mode = search.search(db, config, 1, "科幻", "semantic", limit=1)
     assert mode == "semantic"
-    assert index.last_scope == [str(stale), str(fresh)]
+    assert set(index.last_scope) == {str(stale), str(fresh)}
     assert [item["id"] for item in hits] == [fresh]
 
     for mode in ("exact", "keyword", "semantic", "hybrid"):
@@ -144,6 +144,34 @@ def test_worker_versions_recovery_retries_and_delete(environment, monkeypatch):
     jobs.enqueue(db, item_id, 4, "delete")
     assert jobs.run_once(config)
     assert str(item_id) not in index.records
+
+
+def test_repair_reindexes_legacy_document_without_changing_item_version(environment):
+    db, config = environment
+    item_id = add(db, 1, "海街日记", "四姐妹的故事")
+    db.execute("UPDATE items SET creator='是枝裕和', release_year='2015', tags='家庭、镰仓' WHERE id=?", (item_id,))
+    index = config["VECTOR_COLLECTION"]
+    encoded = []
+
+    def encode(text):
+        encoded.append(text)
+        return [1.0, 0.0]
+
+    config["EMBED_TEXT"] = encode
+    jobs.enqueue(db, item_id, 1, "upsert")
+    db.execute("UPDATE sync_jobs SET status='done' WHERE item_id=?", (item_id,))
+    index.records[str(item_id)] = {"owner_id": 1, "embedding_version": 1}
+    assert search.search(db, config, 1, "是枝裕和", "semantic")[0] == []
+    assert jobs.reconcile(db, config, 1, dry_run=True)["stale"] == 1
+    assert jobs.reconcile(db, config, 1)["queued"] == 1
+    assert jobs.run_once(config)
+    assert encoded[-1].splitlines() == [
+        "标题：海街日记", "类型：电影", "创作者：是枝裕和", "年份：2015", "标签：家庭、镰仓", "简介：四姐妹的故事",
+    ]
+    assert jobs.reconcile(db, config, 1)["queued"] == 0
+    hits, mode = search.search(db, config, 1, "是枝裕和", "semantic")
+    assert encoded[-1] == vector.QUERY_INSTRUCTION + "是枝裕和"
+    assert mode == "semantic" and [(row["id"], row["version"]) for row in hits] == [(item_id, 1)]
 
 
 def test_reconcile_dry_run_then_repair(environment):
